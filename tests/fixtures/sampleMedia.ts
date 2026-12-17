@@ -3,26 +3,49 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 
-// Génère de vrais petits fichiers média avec ffmpeg-static pour tester la lecture des métadonnées.
+// Génère de vrais petits fichiers média avec ffmpeg-static pour les tests.
+
+function ffmpeg(args: string[]): void {
+  execFileSync(ffmpegPath as string, ['-v', 'error', '-y', ...args]);
+}
+
+// Vidéo H.264 + AAC (mire de test et bip).
+export function makeVideo(file: string, seconds: number, size = '320x240'): string {
+  ffmpeg(['-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=${size}:rate=25`, '-f', 'lavfi', '-i', `sine=duration=${seconds}`,
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', file]);
+  return file;
+}
+
+export interface SongTags {
+  title?: string;
+  artist?: string;
+  album?: string;
+}
+
+// MP3 tagué, avec une pochette si `withCover` (la pochette ne doit pas être prise pour une vidéo).
+export function makeSong(file: string, seconds: number, tags: SongTags = {}, withCover = false): string {
+  const metadata = Object.entries(tags).flatMap(([key, value]) => ['-metadata', `${key}=${value}`]);
+  if (!withCover) {
+    ffmpeg(['-f', 'lavfi', '-i', `sine=duration=${seconds}`, '-c:a', 'libmp3lame', ...metadata, file]);
+    return file;
+  }
+  const cover = `${file}.cover.png`;
+  ffmpeg(['-f', 'lavfi', '-i', 'color=red:size=64x64', '-frames:v', '1', cover]);
+  ffmpeg(['-f', 'lavfi', '-i', `sine=duration=${seconds}`, '-i', cover, '-map', '0', '-map', '1', '-c:a', 'libmp3lame',
+    '-c:v', 'mjpeg', '-disposition:v', 'attached_pic', '-id3v2_version', '3', ...metadata, file]);
+  fs.rmSync(cover);
+  return file;
+}
+
+// Jeu de base : une vidéo, une chanson taguée avec pochette, un fichier corrompu et un fichier vide.
 export function makeSampleMedia(dir: string): Record<'video' | 'song' | 'corrupt' | 'empty', string> {
-  const ffmpeg = (args: string[]) => execFileSync(ffmpegPath as string, ['-v', 'error', '-y', ...args]);
   const files = {
-    video: path.join(dir, 'clip.mp4'),
-    song: path.join(dir, 'song.mp3'),
+    video: makeVideo(path.join(dir, 'clip.mp4'), 2),
+    song: makeSong(path.join(dir, 'song.mp3'), 3, { title: 'Test Song', artist: 'Test Artist', album: 'Test Album' }, true),
     corrupt: path.join(dir, 'corrupt.mp4'),
     empty: path.join(dir, 'empty.mkv'),
   };
-  const cover = path.join(dir, 'cover.png');
-
-  ffmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x240:rate=25', '-f', 'lavfi', '-i', 'sine=duration=2',
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', files.video]);
-  ffmpeg(['-f', 'lavfi', '-i', 'color=red:size=64x64', '-frames:v', '1', cover]);
-  // MP3 tagué avec une pochette : la pochette ne doit pas être prise pour une vidéo.
-  ffmpeg(['-f', 'lavfi', '-i', 'sine=duration=3', '-i', cover, '-map', '0', '-map', '1', '-c:a', 'libmp3lame',
-    '-c:v', 'mjpeg', '-disposition:v', 'attached_pic', '-id3v2_version', '3',
-    '-metadata', 'title=Test Song', '-metadata', 'artist=Test Artist', '-metadata', 'album=Test Album', files.song]);
   fs.writeFileSync(files.corrupt, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));
   fs.writeFileSync(files.empty, '');
-  fs.rmSync(cover);
   return files;
 }

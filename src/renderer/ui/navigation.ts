@@ -37,7 +37,7 @@ export function createNavigation(nav: HTMLElement, content: HTMLElement, section
     content.replaceChildren();
     content.dataset.section = id;
     content.scrollTop = 0;
-    cleanup = section.render(content);
+    cleanup = section.render(content, { navigate: show });
   }
 
   return { show, current: () => currentId };
