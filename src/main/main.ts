@@ -1,0 +1,70 @@
+import { app, BrowserWindow, Menu } from 'electron';
+import path from 'node:path';
+import started from 'electron-squirrel-startup';
+import { registerIpcHandlers } from './ipc';
+
+// Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
+if (started) {
+  app.quit();
+}
+
+// Permet aux tests de lancer l'app avec un profil (base de données, cache) jetable.
+if (process.env.EPIKODI_USER_DATA) {
+  app.setPath('userData', process.env.EPIKODI_USER_DATA);
+}
+
+// Crée la fenêtre principale et charge la page du renderer.
+function createWindow(): void {
+  const mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 640,
+    minHeight: 420,
+    title: 'EpiKodi',
+    backgroundColor: '#101217',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  // Affiche la fenêtre une fois la page peinte, pour éviter un flash blanc.
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+    // Le menu natif est retiré : on redonne F12 / Ctrl+Shift+I pour les DevTools en dev.
+    mainWindow.webContents.on('before-input-event', (_event, input) => {
+      const isF12 = input.key === 'F12';
+      const isCtrlShiftI = input.control && input.shift && input.key.toLowerCase() === 'i';
+      if (input.type === 'keyDown' && (isF12 || isCtrlShiftI)) {
+        mainWindow.webContents.toggleDevTools();
+      }
+    });
+  } else {
+    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+  }
+}
+
+app.on('ready', () => {
+  Menu.setApplicationMenu(null);
+  registerIpcHandlers();
+  createWindow();
+});
+
+// Quitte quand toutes les fenêtres sont fermées, hors macOS.
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+// macOS : recrée une fenêtre si on clique sur l'icône du dock sans fenêtre ouverte.
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
+});
