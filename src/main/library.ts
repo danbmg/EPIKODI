@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Db } from './database';
 import type { ScannedFile } from './scanner';
+import type { MediaMetadata } from './metadata';
 import type { MediaItem, MediaKind, ScanSummary, Source } from '../shared/media';
 
 const SOURCE_COLUMNS = `
@@ -9,7 +10,9 @@ const SOURCE_COLUMNS = `
   COALESCE(SUM(m.kind = 'audio'), 0) AS audioCount`;
 
 const MEDIA_COLUMNS = `
-  id, source_id AS sourceId, path, kind, title, size, mtime, added_at AS addedAt`;
+  id, source_id AS sourceId, path, kind, title, size, mtime, added_at AS addedAt,
+  duration, artist, album, video_codec AS videoCodec, audio_codec AS audioCodec, width, height,
+  thumbnail, metadata_status AS metadataStatus, metadata_error AS metadataError`;
 
 // Titre par défaut d'un média : le nom du fichier sans extension.
 export function titleFromPath(filePath: string): string {
@@ -51,7 +54,11 @@ export class MediaLibrary {
     const insert = this.db.prepare(
       'INSERT INTO media (source_id, path, kind, title, size, mtime, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     );
-    const update = this.db.prepare('UPDATE media SET kind = ?, size = ?, mtime = ? WHERE id = ?');
+    // Un fichier modifié repasse en attente : ses métadonnées seront relues.
+    const update = this.db.prepare(
+      `UPDATE media SET kind = ?, size = ?, mtime = ?, title = ?, metadata_status = 'pending', metadata_error = NULL
+       WHERE id = ?`,
+    );
     const remove = this.db.prepare('DELETE FROM media WHERE id = ?');
 
     return this.db.transaction((): ScanSummary => {
@@ -67,7 +74,7 @@ export class MediaLibrary {
         }
         existing.delete(file.path);
         if (row.size !== file.size || row.mtime !== file.mtime) {
-          update.run(file.kind, file.size, file.mtime, row.id);
+          update.run(file.kind, file.size, file.mtime, titleFromPath(file.path), row.id);
           updated++;
         }
       }
@@ -83,5 +90,45 @@ export class MediaLibrary {
 
   getMedia(id: number): MediaItem | undefined {
     return this.db.prepare(`SELECT ${MEDIA_COLUMNS} FROM media WHERE id = ?`).get(id) as MediaItem | undefined;
+  }
+
+  // Médias dont les métadonnées restent à lire, sauf ceux déjà tentés (`skip`).
+  pendingMetadata(limit: number, skip: Iterable<number> = []): MediaItem[] {
+    const skipped = new Set(skip);
+    return (
+      this.db
+        .prepare(`SELECT ${MEDIA_COLUMNS} FROM media WHERE metadata_status = 'pending' ORDER BY id LIMIT ?`)
+        .all(limit + skipped.size) as MediaItem[]
+    )
+      .filter((item) => !skipped.has(item.id))
+      .slice(0, limit);
+  }
+
+  // Enregistre les métadonnées lues. Le titre d'une piste audio vient de ses tags s'il y en a un.
+  // Renvoie false si le média a été supprimé entre-temps.
+  saveMetadata(id: number, metadata: MediaMetadata, thumbnail: string | null): boolean {
+    return (
+      this.db
+        .prepare(
+          `UPDATE media SET
+             title = CASE WHEN kind = 'audio' AND @title IS NOT NULL THEN @title ELSE title END,
+             duration = @duration, artist = @artist, album = @album,
+             video_codec = @videoCodec, audio_codec = @audioCodec, width = @width, height = @height,
+             thumbnail = @thumbnail, metadata_status = 'done', metadata_error = NULL
+           WHERE id = @id`,
+        )
+        .run({ ...metadata, thumbnail, id }).changes > 0
+    );
+  }
+
+  markMetadataError(id: number, message: string): void {
+    this.db.prepare(`UPDATE media SET metadata_status = 'error', metadata_error = ? WHERE id = ?`).run(message, id);
+  }
+
+  thumbnailPaths(): Set<string> {
+    const rows = this.db.prepare('SELECT thumbnail FROM media WHERE thumbnail IS NOT NULL').all() as {
+      thumbnail: string;
+    }[];
+    return new Set(rows.map((row) => row.thumbnail));
   }
 }

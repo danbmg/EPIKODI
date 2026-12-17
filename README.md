@@ -24,11 +24,16 @@ npm start
 
 1. Open **Sources** and click **Add folder**: the folder is scanned recursively and its video and audio
    files are added to the library (other files and hidden folders are ignored).
-2. **Rescan** a source to pick up new files and drop deleted ones. **Remove** takes a source out of the
+2. After each scan, metadata is read in the background with **ffprobe** (duration, codecs and resolution
+   for videos; title, artist, album and duration for music) and a thumbnail is generated for each video
+   with **ffmpeg**. A corrupted file is marked as unreadable and never stops the scan.
+3. **Rescan** a source to pick up new files and drop deleted ones. **Remove** takes a source out of the
    library without touching the files on disk.
 
 The library is stored in a SQLite database (`library.db`) in the Electron user data folder
-(`~/.config/EpiKodi` on Linux), so it survives restarts.
+(`~/.config/EpiKodi` on Linux), so it survives restarts. Video thumbnails are cached in `thumbnails/`
+in the same folder. FFmpeg and ffprobe come from the `ffmpeg-static` / `ffprobe-static` packages:
+nothing to install on the system.
 
 ## Scripts
 
@@ -51,12 +56,15 @@ src/
     library.ts    Queries on sources and media
     scanner.ts    Recursive folder scan
     sources.ts    Add / remove / rescan a source
+    metadata.ts   ffprobe output parsing, ffmpeg thumbnails
+    indexer.ts    Background metadata + thumbnail extraction
     ipc.ts        IPC handlers called by the preload
   preload.ts  Secure bridge: exposes `window.epikodi` to the page
   renderer/   User interface (TypeScript, no framework)
   shared/     Types shared by main and renderer
 tests/
   unit/       Unit tests (Vitest)
+  fixtures/   Sample media generated with ffmpeg for the tests
   e2e/        End-to-end tests driving the real app with Playwright
 ```
 

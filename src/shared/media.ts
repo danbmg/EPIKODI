@@ -11,6 +11,8 @@ export interface Source {
   audioCount: number;
 }
 
+export type MetadataStatus = 'pending' | 'done' | 'error';
+
 export interface MediaItem {
   id: number;
   sourceId: number;
@@ -20,6 +22,18 @@ export interface MediaItem {
   size: number;
   mtime: number;
   addedAt: number;
+  // Rempli par ffprobe (null tant que inconnu).
+  duration: number | null;
+  artist: string | null;
+  album: string | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  width: number | null;
+  height: number | null;
+  // Chemin de la miniature en cache (vidéos uniquement).
+  thumbnail: string | null;
+  metadataStatus: MetadataStatus;
+  metadataError: string | null;
 }
 
 export interface ScanSummary {
