@@ -1,0 +1,13 @@
+# Node / Electron Forge
+node_modules/
+.vite/
+out/
+coverage/
+test-results/
+*.log
+
+# Éditeur / outils perso
+.vscode/
+.claude/
+CLAUDE.md
+*.pdf
