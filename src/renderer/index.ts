@@ -1,7 +1,15 @@
 import './styles.css';
+import { byId } from './ui/dom';
+import { hydrateIcons } from './ui/icons';
+import { createNavigation } from './ui/navigation';
+import { sections } from './sections';
 
-// Point d'entrée de la page : vérifie que le pont IPC répond.
+// Point d'entrée de la page : construit la mise en page et affiche la première section.
 async function init(): Promise<void> {
+  hydrateIcons();
+  const navigation = createNavigation(byId('nav'), byId('content'), sections);
+  navigation.show('videos');
+
   const version = await window.epikodi.getVersion();
   document.title = `EpiKodi ${version}`;
 }
