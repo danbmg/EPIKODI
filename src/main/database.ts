@@ -23,6 +23,20 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX media_source ON media(source_id);
    CREATE INDEX media_kind ON media(kind);`,
+
+  // Métadonnées lues par ffprobe et miniature générée par ffmpeg.
+  `ALTER TABLE media ADD COLUMN duration REAL;
+   ALTER TABLE media ADD COLUMN artist TEXT;
+   ALTER TABLE media ADD COLUMN album TEXT;
+   ALTER TABLE media ADD COLUMN video_codec TEXT;
+   ALTER TABLE media ADD COLUMN audio_codec TEXT;
+   ALTER TABLE media ADD COLUMN width INTEGER;
+   ALTER TABLE media ADD COLUMN height INTEGER;
+   ALTER TABLE media ADD COLUMN thumbnail TEXT;
+   ALTER TABLE media ADD COLUMN metadata_status TEXT NOT NULL DEFAULT 'pending'
+     CHECK (metadata_status IN ('pending', 'done', 'error'));
+   ALTER TABLE media ADD COLUMN metadata_error TEXT;
+   CREATE INDEX media_metadata_status ON media(metadata_status);`,
 ];
 
 export function openDatabase(file: string): Db {

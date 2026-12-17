@@ -2,8 +2,11 @@ import { app, BrowserWindow, Menu } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { openDatabase, type Db } from './database';
+import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpegPaths';
+import { MetadataIndexer } from './indexer';
 import { notifyLibraryChanged, registerIpcHandlers } from './ipc';
 import { MediaLibrary } from './library';
+import { createMediaTools } from './metadata';
 import { SourceManager } from './sources';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
@@ -57,10 +60,22 @@ function createWindow(): void {
 app.on('ready', () => {
   Menu.setApplicationMenu(null);
 
-  db = openDatabase(path.join(app.getPath('userData'), 'library.db'));
+  const userData = app.getPath('userData');
+  db = openDatabase(path.join(userData, 'library.db'));
   const library = new MediaLibrary(db);
-  const sources = new SourceManager(library, notifyLibraryChanged);
+  const indexer = new MetadataIndexer(
+    library,
+    createMediaTools(FFMPEG_PATH, FFPROBE_PATH),
+    path.join(userData, 'thumbnails'),
+    notifyLibraryChanged,
+  );
+  // Après chaque scan : on prévient la page et on lit les métadonnées des nouveaux fichiers.
+  const sources = new SourceManager(library, () => {
+    notifyLibraryChanged();
+    void indexer.schedule();
+  });
   registerIpcHandlers({ library, sources });
+  void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture
 
   createWindow();
 });

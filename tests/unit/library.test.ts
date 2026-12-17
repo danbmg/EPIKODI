@@ -79,6 +79,34 @@ describe('MediaLibrary', () => {
     expect(after).toMatchObject({ id: before.id, size: 20, mtime: 2000, addedAt: 1 });
   });
 
+  it('sends a changed file back to metadata reading', () => {
+    const { id } = library.insertSource('/media');
+    library.syncSource(id, [file('/media/a.mp3', 'audio')]);
+    const item = library.listMedia('audio')[0];
+    library.saveMetadata(
+      item.id,
+      { title: 'Tagged', artist: 'X', album: null, duration: 3, videoCodec: null, audioCodec: 'mp3', width: null, height: null },
+      null,
+    );
+    expect(library.getMedia(item.id)).toMatchObject({ title: 'Tagged', metadataStatus: 'done' });
+
+    library.syncSource(id, [file('/media/a.mp3', 'audio', 99, 5000)]);
+    expect(library.getMedia(item.id)).toMatchObject({ title: 'a', metadataStatus: 'pending' });
+    expect(library.pendingMetadata(10).map((m) => m.id)).toEqual([item.id]);
+  });
+
+  it('keeps the file name as the title of a video even when it has a title tag', () => {
+    const { id } = library.insertSource('/media');
+    library.syncSource(id, [file('/media/Movie.mkv')]);
+    const item = library.listMedia('video')[0];
+    library.saveMetadata(
+      item.id,
+      { title: 'encoder junk', artist: null, album: null, duration: 60, videoCodec: 'h264', audioCodec: null, width: 640, height: 360 },
+      '/thumbs/1.jpg',
+    );
+    expect(library.getMedia(item.id)).toMatchObject({ title: 'Movie', duration: 60, thumbnail: '/thumbs/1.jpg' });
+  });
+
   it('removes the media of a deleted source', () => {
     const { id } = library.insertSource('/media');
     library.syncSource(id, [file('/media/a.mp4')]);
