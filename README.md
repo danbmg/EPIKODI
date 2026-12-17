@@ -32,6 +32,21 @@ npm start
    be sorted by name, date added or duration, in both directions.
 4. **Rescan** a source to pick up new files and drop deleted ones. **Remove** takes a source out of the
    library without touching the files on disk.
+5. Click a video or a song to play it. The player bar has play/pause, a seek bar, volume, mute,
+   previous/next (within the list you clicked in) and fullscreen for videos. Music moves on to the next
+   track automatically. **Library** (top-left of the video) goes back to the library while it keeps
+   playing; click the title in the player bar to show the video again.
+6. The position in a video is saved: opening it again offers to resume where you stopped.
+
+Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
+`M` mute.
+
+### Supported formats
+
+Playback uses Chromium's media stack: MP4 / M4V / MOV (H.264, AAC), WebM (VP8, VP9, AV1, Opus),
+Matroska (H.264, VP9, AV1), MP3, AAC / M4A, FLAC, Ogg / Opus and WAV. HEVC plays only when the
+graphics card can decode it. Formats Chromium cannot read (AVI with MPEG-4 Part 2, WMV…) and corrupted
+or deleted files show a clear error message instead of a blank player.
 
 The library is stored in a SQLite database (`library.db`) in the Electron user data folder
 (`~/.config/EpiKodi` on Linux), so it survives restarts. Video thumbnails are cached in `thumbnails/`
@@ -61,12 +76,14 @@ src/
     sources.ts    Add / remove / rescan a source
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
-    protocol.ts   `epikodi://` protocol: serves thumbnails (and media) to the page by id
+    protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id
+    fileResponse.ts  File streaming with HTTP byte ranges (needed to seek in videos)
     ipc.ts        IPC handlers called by the preload
   preload.ts  Secure bridge: exposes `window.epikodi` to the page
   renderer/   User interface (TypeScript, no framework)
     sections/     One module per sidebar section
     library/      Search / sort logic and the shared library view
+    player/       Media player (single <video> element) and playback helpers
     ui/           DOM helpers, icons, navigation, dialogs
   shared/     Types shared by main and renderer
 tests/

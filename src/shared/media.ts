@@ -34,6 +34,9 @@ export interface MediaItem {
   thumbnail: string | null;
   metadataStatus: MetadataStatus;
   metadataError: string | null;
+  // Position de reprise en secondes (0 = depuis le début).
+  position: number;
+  lastPlayedAt: number | null;
 }
 
 export interface ScanSummary {

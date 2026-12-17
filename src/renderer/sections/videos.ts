@@ -20,13 +20,15 @@ function badge(item: MediaItem): HTMLElement | null {
   return duration ? el('span', { class: 'badge' }, duration) : null;
 }
 
-function videoCard(item: MediaItem): HTMLElement {
-  return el(
+function videoCard(item: MediaItem, play: (item: MediaItem) => void): HTMLElement {
+  const card = el(
     'button',
     { type: 'button', class: 'media-card', 'data-id': item.id, title: item.title },
     el('div', { class: 'media-thumb' }, thumbnail(item), badge(item)),
     el('div', { class: 'media-title' }, item.title),
   );
+  card.addEventListener('click', () => play(item));
+  return card;
 }
 
 export const videosSection: Section = {
@@ -38,7 +40,7 @@ export const videosSection: Section = {
       kind: 'video',
       title: 'Videos',
       noun: 'video',
-      renderItems: (items) => el('div', { class: 'video-grid' }, ...items.map(videoCard)),
+      renderItems: (items, play) => el('div', { class: 'video-grid' }, ...items.map((item) => videoCard(item, play))),
     });
   },
 };

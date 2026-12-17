@@ -14,7 +14,8 @@ export interface LaunchedApp {
 export async function launchApp(options: { userData?: string } = {}): Promise<LaunchedApp> {
   const userData = options.userData ?? fs.mkdtempSync(path.join(os.tmpdir(), 'epikodi-e2e-'));
   const app = await electron.launch({
-    args: ['--ozone-platform=headless', '.'],
+    // Sans écran, le décodage vidéo matériel échoue (H.264) : on force le décodage logiciel.
+    args: ['--ozone-platform=headless', '--disable-accelerated-video-decode', '.'],
     cwd: path.resolve(__dirname, '../..'),
     env: { ...process.env, EPIKODI_USER_DATA: userData },
   });
@@ -36,4 +37,13 @@ export async function stubFolderPicker(app: ElectronApplication, folder: string)
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog;
   }, folder);
+}
+
+// Attend qu'une condition devienne vraie (utilisable hors d'un test, dans beforeAll).
+export async function waitUntil(condition: () => Promise<boolean>, timeout = 20_000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error('Timed out waiting for a condition');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }

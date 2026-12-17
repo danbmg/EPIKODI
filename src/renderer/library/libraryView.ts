@@ -9,8 +9,8 @@ export interface LibraryViewOptions {
   kind: MediaKind;
   title: string;
   noun: string; // "video", "song"… pour les compteurs et messages
-  // Dessine les éléments filtrés et triés.
-  renderItems(items: MediaItem[]): HTMLElement;
+  // Dessine les éléments filtrés et triés. `play` lance un élément avec la liste affichée comme file.
+  renderItems(items: MediaItem[], play: (item: MediaItem) => void): HTMLElement;
 }
 
 // La recherche et le tri de chaque section sont conservés quand on change de section.
@@ -73,11 +73,21 @@ export function renderLibraryView(container: HTMLElement, context: SectionContex
       return;
     }
     const visible = applyQuery(items, query);
+    const play = (item: MediaItem) => void context.player.play(item, visible);
     results.replaceChildren(
       visible.length > 0
-        ? options.renderItems(visible)
+        ? options.renderItems(visible, play)
         : el('p', { class: 'empty-state' }, `No ${options.noun} matches “${query.search.trim()}”.`),
     );
+    markPlaying();
+  }
+
+  // Met en évidence l'élément en cours de lecture.
+  function markPlaying(): void {
+    const playing = String(context.player.currentId());
+    results.querySelectorAll<HTMLElement>('[data-id]').forEach((node) => {
+      node.classList.toggle('is-playing', node.dataset.id === playing);
+    });
   }
 
   async function load(): Promise<void> {
@@ -106,10 +116,12 @@ export function renderLibraryView(container: HTMLElement, context: SectionContex
     reloadTimer = window.setTimeout(() => void load(), 250);
   });
 
+  const stopWatchingPlayer = context.player.onChange(markPlaying);
   renderResults();
   void load();
   return () => {
     unsubscribe();
+    stopWatchingPlayer();
     window.clearTimeout(reloadTimer);
   };
 }

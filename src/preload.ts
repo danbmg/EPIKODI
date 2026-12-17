@@ -12,6 +12,9 @@ const api: EpikodiApi = {
   },
   library: {
     list: (kind) => ipcRenderer.invoke('library:list', kind),
+    get: (id) => ipcRenderer.invoke('library:get', id),
+    exists: (id) => ipcRenderer.invoke('library:exists', id),
+    savePosition: (id, seconds) => ipcRenderer.invoke('library:save-position', id, seconds),
     onChanged: (listener) => {
       const handler = (): void => listener();
       ipcRenderer.on('library:changed', handler);
