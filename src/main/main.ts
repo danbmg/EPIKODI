@@ -7,6 +7,7 @@ import { MetadataIndexer } from './indexer';
 import { notifyLibraryChanged, registerIpcHandlers } from './ipc';
 import { MediaLibrary } from './library';
 import { createMediaTools } from './metadata';
+import { handleProtocol, registerSchemePrivileges } from './protocol';
 import { SourceManager } from './sources';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
@@ -18,6 +19,8 @@ if (started) {
 if (process.env.EPIKODI_USER_DATA) {
   app.setPath('userData', process.env.EPIKODI_USER_DATA);
 }
+
+registerSchemePrivileges();
 
 let db: Db | undefined;
 
@@ -75,6 +78,7 @@ app.on('ready', () => {
     void indexer.schedule();
   });
   registerIpcHandlers({ library, sources });
+  handleProtocol(library);
   void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture
 
   createWindow();

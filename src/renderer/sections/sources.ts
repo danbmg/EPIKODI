@@ -2,11 +2,8 @@ import { el } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { confirmDialog } from '../ui/confirm';
 import type { Section } from './section';
+import { plural } from '../library/format';
 import type { ScanSummary, Source } from '../../shared/media';
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
 
 function describeScan(summary: ScanSummary): string {
   return `Scan done: ${summary.added} added, ${summary.updated} updated, ${summary.removed} removed (${plural(summary.total, 'file')}).`;
