@@ -75,7 +75,7 @@ describe('sources', () => {
   it('removes a folder after confirmation', async () => {
     const { page } = launched;
     await sourceRow().locator('[data-action="remove"]').click();
-    await page.click('dialog [data-confirm]');
+    await page.click('dialog [data-choice="true"]');
 
     await expect.poll(() => page.locator('.source').count()).toBe(0);
     expect(await page.textContent('#source-list')).toMatch(/No folders yet/);

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: epikodi:; connect-src 'self' ws:"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: epikodi:; media-src 'self' epikodi:; connect-src 'self' ws:"
     />
     <title>EpiKodi</title>
   </head>
@@ -17,13 +17,22 @@
 
       <main id="content" class="content"></main>
 
-      <footer id="player-bar" class="player-bar" aria-label="Player">
-        <div class="now-playing">
-          <div class="now-playing-text">
-            <div id="np-title" class="np-title">Nothing playing</div>
-            <div id="np-subtitle" class="np-subtitle"></div>
-          </div>
+      <section id="video-stage" class="video-stage" aria-label="Video player" hidden>
+        <video id="media-element" class="video" preload="metadata"></video>
+        <div id="stage-error" class="stage-error" role="alert" hidden></div>
+        <div class="stage-bar">
+          <button id="stage-back" class="button" type="button" title="Back to the library (the video keeps playing)">
+            <span data-icon="back"></span>Library
+          </button>
+          <span id="stage-title" class="stage-title"></span>
         </div>
+      </section>
+
+      <footer id="player-bar" class="player-bar" aria-label="Player">
+        <button id="now-playing" class="now-playing" type="button" title="Show the video" disabled>
+          <span id="np-title" class="np-title">Nothing playing</span>
+          <span id="np-subtitle" class="np-subtitle"></span>
+        </button>
 
         <div class="transport">
           <div class="transport-buttons">
@@ -41,7 +50,7 @@
         <div class="player-extras">
           <button id="btn-mute" class="icon-button" type="button" title="Mute" data-icon="volume"></button>
           <input id="volume" class="slider volume-slider" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
-          <button id="btn-fullscreen" class="icon-button" type="button" title="Fullscreen" data-icon="fullscreen" disabled></button>
+          <button id="btn-fullscreen" class="icon-button" type="button" title="Fullscreen (F)" data-icon="fullscreen" disabled></button>
         </div>
       </footer>
     </div>

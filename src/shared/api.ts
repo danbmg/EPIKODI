@@ -12,6 +12,10 @@ export interface EpikodiApi {
   };
   library: {
     list(kind: MediaKind): Promise<MediaItem[]>;
+    get(id: number): Promise<MediaItem | null>;
+    // Le fichier d'un média est-il toujours sur le disque ?
+    exists(id: number): Promise<boolean>;
+    savePosition(id: number, seconds: number): Promise<void>;
     // Appelé à chaque changement de la bibliothèque. Renvoie la fonction de désabonnement.
     onChanged(listener: () => void): () => void;
   };

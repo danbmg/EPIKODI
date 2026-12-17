@@ -12,7 +12,8 @@ const SOURCE_COLUMNS = `
 const MEDIA_COLUMNS = `
   id, source_id AS sourceId, path, kind, title, size, mtime, added_at AS addedAt,
   duration, artist, album, video_codec AS videoCodec, audio_codec AS audioCodec, width, height,
-  thumbnail, metadata_status AS metadataStatus, metadata_error AS metadataError`;
+  thumbnail, metadata_status AS metadataStatus, metadata_error AS metadataError,
+  position, last_played_at AS lastPlayedAt`;
 
 // Titre par défaut d'un média : le nom du fichier sans extension.
 export function titleFromPath(filePath: string): string {
@@ -56,7 +57,8 @@ export class MediaLibrary {
     );
     // Un fichier modifié repasse en attente : ses métadonnées seront relues.
     const update = this.db.prepare(
-      `UPDATE media SET kind = ?, size = ?, mtime = ?, title = ?, metadata_status = 'pending', metadata_error = NULL
+      `UPDATE media SET kind = ?, size = ?, mtime = ?, title = ?, metadata_status = 'pending', metadata_error = NULL,
+         position = 0
        WHERE id = ?`,
     );
     const remove = this.db.prepare('DELETE FROM media WHERE id = ?');
@@ -123,6 +125,10 @@ export class MediaLibrary {
 
   markMetadataError(id: number, message: string): void {
     this.db.prepare(`UPDATE media SET metadata_status = 'error', metadata_error = ? WHERE id = ?`).run(message, id);
+  }
+
+  savePosition(id: number, position: number, now = Date.now()): void {
+    this.db.prepare('UPDATE media SET position = ?, last_played_at = ? WHERE id = ?').run(position, now, id);
   }
 
   thumbnailPaths(): Set<string> {

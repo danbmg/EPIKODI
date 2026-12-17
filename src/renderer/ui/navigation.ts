@@ -1,5 +1,6 @@
 import { el } from './dom';
 import { icon } from './icons';
+import type { Player } from '../player/player';
 import type { Section, SectionId } from '../sections/section';
 
 export interface Navigation {
@@ -8,7 +9,7 @@ export interface Navigation {
 }
 
 // Construit la sidebar et affiche la section choisie dans la zone centrale.
-export function createNavigation(nav: HTMLElement, content: HTMLElement, sections: Section[]): Navigation {
+export function createNavigation(nav: HTMLElement, content: HTMLElement, sections: Section[], player: Player): Navigation {
   const buttons = new Map<SectionId, HTMLButtonElement>();
   let currentId = sections[0].id;
   let cleanup: (() => void) | void;
@@ -37,7 +38,7 @@ export function createNavigation(nav: HTMLElement, content: HTMLElement, section
     content.replaceChildren();
     content.dataset.section = id;
     content.scrollTop = 0;
-    cleanup = section.render(content, { navigate: show });
+    cleanup = section.render(content, { navigate: show, player });
   }
 
   return { show, current: () => currentId };

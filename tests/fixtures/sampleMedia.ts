@@ -16,6 +16,13 @@ export function makeVideo(file: string, seconds: number, size = '320x240'): stri
   return file;
 }
 
+// MP4 dont la vidéo est en MPEG-4 Part 2 : Chromium ne sait pas la décoder (seul le son serait lu).
+export function makeUnsupportedVideo(file: string, seconds: number): string {
+  ffmpeg(['-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=320x240:rate=25`, '-f', 'lavfi', '-i', `sine=duration=${seconds}`,
+    '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest', file]);
+  return file;
+}
+
 export interface SongTags {
   title?: string;
   artist?: string;
@@ -37,15 +44,20 @@ export function makeSong(file: string, seconds: number, tags: SongTags = {}, wit
   return file;
 }
 
+// Octets sans structure reconnaissable : ffprobe et le lecteur échouent.
+export function makeCorruptFile(file: string): string {
+  fs.writeFileSync(file, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));
+  return file;
+}
+
 // Jeu de base : une vidéo, une chanson taguée avec pochette, un fichier corrompu et un fichier vide.
 export function makeSampleMedia(dir: string): Record<'video' | 'song' | 'corrupt' | 'empty', string> {
   const files = {
     video: makeVideo(path.join(dir, 'clip.mp4'), 2),
     song: makeSong(path.join(dir, 'song.mp3'), 3, { title: 'Test Song', artist: 'Test Artist', album: 'Test Album' }, true),
-    corrupt: path.join(dir, 'corrupt.mp4'),
+    corrupt: makeCorruptFile(path.join(dir, 'corrupt.mp4')),
     empty: path.join(dir, 'empty.mkv'),
   };
-  fs.writeFileSync(files.corrupt, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));
   fs.writeFileSync(files.empty, '');
   return files;
 }

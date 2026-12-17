@@ -23,6 +23,8 @@ function item(title: string, addedAt: number, duration: number | null): MediaIte
     thumbnail: null,
     metadataStatus: duration === null ? 'pending' : 'done',
     metadataError: null,
+    position: 0,
+    lastPlayedAt: null,
   };
 }
 

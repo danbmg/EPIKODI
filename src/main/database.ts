@@ -37,6 +37,10 @@ const MIGRATIONS: string[] = [
      CHECK (metadata_status IN ('pending', 'done', 'error'));
    ALTER TABLE media ADD COLUMN metadata_error TEXT;
    CREATE INDEX media_metadata_status ON media(metadata_status);`,
+
+  // Position de lecture, pour reprendre une vidéo là où on l'a laissée.
+  `ALTER TABLE media ADD COLUMN position REAL NOT NULL DEFAULT 0;
+   ALTER TABLE media ADD COLUMN last_played_at INTEGER;`,
 ];
 
 export function openDatabase(file: string): Db {

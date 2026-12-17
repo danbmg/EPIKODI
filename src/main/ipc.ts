@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import fs from 'node:fs/promises';
 import { UserError } from './errors';
 import type { MediaLibrary } from './library';
 import type { SourceManager } from './sources';
@@ -24,6 +25,11 @@ async function toResult<T>(action: () => T | Promise<T>): Promise<Result<T>> {
 function assertId(value: unknown): number {
   if (!Number.isInteger(value)) throw new TypeError('Invalid id');
   return value as number;
+}
+
+function assertPosition(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new TypeError('Invalid position');
+  return value;
 }
 
 function assertKind(value: unknown): MediaKind {
@@ -52,4 +58,12 @@ export function registerIpcHandlers({ library, sources }: Services): void {
   ipcMain.handle('sources:rescan', (_event, id: unknown) => toResult(() => sources.rescan(assertId(id))));
 
   ipcMain.handle('library:list', (_event, kind: unknown) => library.listMedia(assertKind(kind)));
+  ipcMain.handle('library:get', (_event, id: unknown) => library.getMedia(assertId(id)) ?? null);
+  ipcMain.handle('library:exists', async (_event, id: unknown) => {
+    const item = library.getMedia(assertId(id));
+    return item ? fs.access(item.path).then(() => true, () => false) : false;
+  });
+  ipcMain.handle('library:save-position', (_event, id: unknown, position: unknown) =>
+    library.savePosition(assertId(id), assertPosition(position)),
+  );
 }

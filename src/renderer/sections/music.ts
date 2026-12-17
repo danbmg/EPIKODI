@@ -6,10 +6,10 @@ import type { MediaItem } from '../../shared/media';
 
 const unknown = (value: string | null) => value ?? el('span', { class: 'muted' }, '—');
 
-function trackRow(item: MediaItem): HTMLTableRowElement {
+function trackRow(item: MediaItem, play: (item: MediaItem) => void): HTMLTableRowElement {
   const duration =
     item.metadataStatus === 'error' ? el('span', { class: 'error-text', title: item.metadataError ?? '' }, 'Unreadable') : formatDuration(item.duration);
-  return el(
+  const row = el(
     'tr',
     { class: 'track', 'data-id': item.id, tabindex: 0 },
     el('td', { class: 'track-title', title: item.title }, item.title),
@@ -17,6 +17,11 @@ function trackRow(item: MediaItem): HTMLTableRowElement {
     el('td', {}, unknown(item.album)),
     el('td', { class: 'track-duration' }, duration),
   );
+  row.addEventListener('click', () => play(item));
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') play(item);
+  });
+  return row;
 }
 
 export const musicSection: Section = {
@@ -28,7 +33,7 @@ export const musicSection: Section = {
       kind: 'audio',
       title: 'Music',
       noun: 'song',
-      renderItems: (items) =>
+      renderItems: (items, play) =>
         el(
           'table',
           { class: 'track-table' },
@@ -37,7 +42,7 @@ export const musicSection: Section = {
             {},
             el('tr', {}, el('th', {}, 'Title'), el('th', {}, 'Artist'), el('th', {}, 'Album'), el('th', { class: 'track-duration' }, 'Duration')),
           ),
-          el('tbody', {}, ...items.map(trackRow)),
+          el('tbody', {}, ...items.map((item) => trackRow(item, play))),
         ),
     });
   },

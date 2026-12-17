@@ -107,6 +107,19 @@ describe('MediaLibrary', () => {
     expect(library.getMedia(item.id)).toMatchObject({ title: 'Movie', duration: 60, thumbnail: '/thumbs/1.jpg' });
   });
 
+  it('saves the playback position and resets it when the file changes', () => {
+    const { id } = library.insertSource('/media');
+    library.syncSource(id, [file('/media/a.mp4')]);
+    const item = library.listMedia('video')[0];
+    expect(item).toMatchObject({ position: 0, lastPlayedAt: null });
+
+    library.savePosition(item.id, 754.5, 42);
+    expect(library.getMedia(item.id)).toMatchObject({ position: 754.5, lastPlayedAt: 42 });
+
+    library.syncSource(id, [file('/media/a.mp4', 'video', 99, 5000)]);
+    expect(library.getMedia(item.id)?.position).toBe(0);
+  });
+
   it('removes the media of a deleted source', () => {
     const { id } = library.insertSource('/media');
     library.syncSource(id, [file('/media/a.mp4')]);

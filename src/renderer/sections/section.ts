@@ -1,10 +1,12 @@
 import type { IconName } from '../ui/icons';
+import type { Player } from '../player/player';
 
 export type SectionId = 'videos' | 'music' | 'podcasts' | 'sources' | 'settings';
 
 // Ce que l'application met à disposition des sections.
 export interface SectionContext {
   navigate(id: SectionId): void;
+  player: Player;
 }
 
 // Une section de la sidebar : elle dessine son contenu dans la zone centrale.
