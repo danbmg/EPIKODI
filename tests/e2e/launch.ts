@@ -6,12 +6,13 @@ import path from 'node:path';
 export interface LaunchedApp {
   app: ElectronApplication;
   page: Page;
+  userData: string;
   close(): Promise<void>;
 }
 
-// Lance l'app buildée (.vite/build) sans fenêtre visible, avec un dossier de données jetable.
-export async function launchApp(): Promise<LaunchedApp> {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'epikodi-e2e-'));
+// Lance l'app buildée (.vite/build) sans fenêtre visible. Sans `userData`, le profil est jetable.
+export async function launchApp(options: { userData?: string } = {}): Promise<LaunchedApp> {
+  const userData = options.userData ?? fs.mkdtempSync(path.join(os.tmpdir(), 'epikodi-e2e-'));
   const app = await electron.launch({
     args: ['--ozone-platform=headless', '.'],
     cwd: path.resolve(__dirname, '../..'),
@@ -22,9 +23,17 @@ export async function launchApp(): Promise<LaunchedApp> {
   return {
     app,
     page,
+    userData,
     close: async () => {
       await app.close();
-      fs.rmSync(userData, { recursive: true, force: true });
+      if (!options.userData) fs.rmSync(userData, { recursive: true, force: true });
     },
   };
+}
+
+// Remplace le sélecteur de dossier natif : le prochain "Add folder" choisira `folder`.
+export async function stubFolderPicker(app: ElectronApplication, folder: string): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog;
+  }, folder);
 }

@@ -4,6 +4,20 @@ import type { EpikodiApi } from './shared/api';
 
 const api: EpikodiApi = {
   getVersion: () => ipcRenderer.invoke('app:version'),
+  sources: {
+    list: () => ipcRenderer.invoke('sources:list'),
+    add: () => ipcRenderer.invoke('sources:add'),
+    remove: (id) => ipcRenderer.invoke('sources:remove', id),
+    rescan: (id) => ipcRenderer.invoke('sources:rescan', id),
+  },
+  library: {
+    list: (kind) => ipcRenderer.invoke('library:list', kind),
+    onChanged: (listener) => {
+      const handler = (): void => listener();
+      ipcRenderer.on('library:changed', handler);
+      return () => ipcRenderer.removeListener('library:changed', handler);
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld('epikodi', api);
