@@ -1,7 +1,10 @@
 import { app, BrowserWindow, Menu } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
-import { registerIpcHandlers } from './ipc';
+import { openDatabase, type Db } from './database';
+import { notifyLibraryChanged, registerIpcHandlers } from './ipc';
+import { MediaLibrary } from './library';
+import { SourceManager } from './sources';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
 if (started) {
@@ -12,6 +15,8 @@ if (started) {
 if (process.env.EPIKODI_USER_DATA) {
   app.setPath('userData', process.env.EPIKODI_USER_DATA);
 }
+
+let db: Db | undefined;
 
 // Crée la fenêtre principale et charge la page du renderer.
 function createWindow(): void {
@@ -51,7 +56,12 @@ function createWindow(): void {
 
 app.on('ready', () => {
   Menu.setApplicationMenu(null);
-  registerIpcHandlers();
+
+  db = openDatabase(path.join(app.getPath('userData'), 'library.db'));
+  const library = new MediaLibrary(db);
+  const sources = new SourceManager(library, notifyLibraryChanged);
+  registerIpcHandlers({ library, sources });
+
   createWindow();
 });
 
@@ -67,4 +77,8 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     createWindow();
   }
+});
+
+app.on('will-quit', () => {
+  db?.close();
 });

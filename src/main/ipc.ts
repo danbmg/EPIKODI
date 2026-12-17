@@ -1,6 +1,55 @@
-import { app, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { UserError } from './errors';
+import type { MediaLibrary } from './library';
+import type { SourceManager } from './sources';
+import type { MediaKind, Result } from '../shared/media';
+
+export interface Services {
+  library: MediaLibrary;
+  sources: SourceManager;
+}
+
+// Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
+async function toResult<T>(action: () => T | Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, value: await action() };
+  } catch (error) {
+    if (error instanceof UserError) return { ok: false, error: error.message };
+    console.error(error);
+    return { ok: false, error: `Unexpected error: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+// La page est non fiable : on vérifie le type des arguments reçus.
+function assertId(value: unknown): number {
+  if (!Number.isInteger(value)) throw new TypeError('Invalid id');
+  return value as number;
+}
+
+function assertKind(value: unknown): MediaKind {
+  if (value !== 'video' && value !== 'audio') throw new TypeError('Invalid media kind');
+  return value;
+}
+
+// Prévient toutes les fenêtres que la bibliothèque a changé.
+export function notifyLibraryChanged(): void {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send('library:changed');
+}
 
 // Déclare les handlers IPC appelés par le preload.
-export function registerIpcHandlers(): void {
+export function registerIpcHandlers({ library, sources }: Services): void {
   ipcMain.handle('app:version', () => app.getVersion());
+
+  ipcMain.handle('sources:list', () => library.listSources());
+  ipcMain.handle('sources:add', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const options = { title: 'Add a media folder', properties: ['openDirectory' as const] };
+    const choice = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+    if (choice.canceled || choice.filePaths.length === 0) return { ok: true, value: null };
+    return toResult(() => sources.add(choice.filePaths[0]));
+  });
+  ipcMain.handle('sources:remove', (_event, id: unknown) => toResult(() => sources.remove(assertId(id))));
+  ipcMain.handle('sources:rescan', (_event, id: unknown) => toResult(() => sources.rescan(assertId(id))));
+
+  ipcMain.handle('library:list', (_event, kind: unknown) => library.listMedia(assertKind(kind)));
 }
