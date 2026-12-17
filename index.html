@@ -9,6 +9,43 @@
     <title>EpiKodi</title>
   </head>
   <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand"><span class="brand-mark">E</span><span class="brand-name">EpiKodi</span></div>
+        <nav id="nav" class="nav" aria-label="Sections"></nav>
+      </aside>
+
+      <main id="content" class="content"></main>
+
+      <footer id="player-bar" class="player-bar" aria-label="Player">
+        <div class="now-playing">
+          <div class="now-playing-text">
+            <div id="np-title" class="np-title">Nothing playing</div>
+            <div id="np-subtitle" class="np-subtitle"></div>
+          </div>
+        </div>
+
+        <div class="transport">
+          <div class="transport-buttons">
+            <button id="btn-prev" class="icon-button" type="button" title="Previous" data-icon="prev" disabled></button>
+            <button id="btn-play" class="icon-button play-button" type="button" title="Play" data-icon="play" disabled></button>
+            <button id="btn-next" class="icon-button" type="button" title="Next" data-icon="next" disabled></button>
+          </div>
+          <div class="seek">
+            <span id="time-current" class="time">0:00</span>
+            <input id="seek" class="slider" type="range" min="0" max="0" step="0.1" value="0" aria-label="Seek" disabled />
+            <span id="time-total" class="time">0:00</span>
+          </div>
+        </div>
+
+        <div class="player-extras">
+          <button id="btn-mute" class="icon-button" type="button" title="Mute" data-icon="volume"></button>
+          <input id="volume" class="slider volume-slider" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
+          <button id="btn-fullscreen" class="icon-button" type="button" title="Fullscreen" data-icon="fullscreen" disabled></button>
+        </div>
+      </footer>
+    </div>
+
     <script type="module" src="/src/renderer/index.ts"></script>
   </body>
 </html>
