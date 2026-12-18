@@ -32,7 +32,7 @@ npm start
    be sorted by name, date added or duration, in both directions.
 4. **Rescan** a source to pick up new files and drop deleted ones. **Remove** takes a source out of the
    library without touching the files on disk.
-5. Click a video or a song to play it. The player bar has play/pause, a seek bar, volume, mute,
+5. Click a song, or the ▶ button of a video, to play it. The player bar has play/pause, a seek bar, volume, mute,
    previous/next (within the list you clicked in) and fullscreen for videos. Music moves on to the next
    track automatically. **Library** (top-left of the video) goes back to the library while it keeps
    playing; click the title in the player bar to show the video again.
@@ -52,6 +52,11 @@ npm start
     *Unreachable* with the reason; its media stay in the library and the app keeps working.
     **Open a stream** plays a video, an HLS live stream (`.m3u8`) or a web radio from its http(s) address;
     opened streams stay in the **Streams** list.
+11. **Movie information**: click a video to open its page (file details, play button). With a
+    [TheMovieDB](https://www.themoviedb.org/) API key saved in **Settings** (free account, *API* page of
+    the account settings), the page shows the poster, synopsis, year, rating, runtime and genres. The
+    movie is searched by its file name (`The.Matrix.1999.1080p.mkv` → "The Matrix", 1999); **Wrong movie?**
+    searches with another title. Results are kept in the database, so a movie is looked up only once.
 
 Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
 `M` mute.
@@ -93,6 +98,8 @@ src/
     rss.ts        RSS feed parsing (podcasts)
     podcasts.ts   Podcast subscriptions and episodes
     streams.ts    Streams opened by URL (HTTP, HLS, web radios)
+    tmdb.ts       Movie information from TheMovieDB (file name parsing, lookup, cache)
+    settings.ts   User settings (TheMovieDB API key…)
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
     protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id
@@ -116,3 +123,6 @@ tests/
 The page runs with `contextIsolation` on, `nodeIntegration` off and the sandbox enabled.
 It has no access to Node: it can only call the functions the preload exposes on `window.epikodi`,
 which forward to IPC handlers in the main process.
+
+The TheMovieDB API key is stored in the local database (never in the code) and is only sent to
+TheMovieDB, by the main process. Posters are loaded from TheMovieDB's image server.

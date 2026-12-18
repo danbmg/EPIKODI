@@ -8,10 +8,12 @@ import { notifyLibraryChanged, registerIpcHandlers } from './ipc';
 import { MediaLibrary } from './library';
 import { createMediaTools } from './metadata';
 import { PlaylistStore } from './playlists';
-import { PodcastService } from './podcasts';
+import { PodcastService, type Fetcher } from './podcasts';
 import { handleProtocol, registerSchemePrivileges } from './protocol';
 import { SourceManager } from './sources';
 import { StreamStore } from './streams';
+import { SettingsStore } from './settings';
+import { MovieInfoService } from './tmdb';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
 if (started) {
@@ -82,13 +84,21 @@ app.on('ready', () => {
   });
   // Requêtes réseau via la pile de Chromium (même User-Agent et proxy que le lecteur) : certains serveurs
   // de radio refusent le client HTTP de Node.
-  const fetcher = (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init);
+  const fetcher: Fetcher = (url, init) => net.fetch(url, init);
+  const settings = new SettingsStore(db);
   registerIpcHandlers({
     library,
     sources,
     playlists: new PlaylistStore(db),
     podcasts: new PodcastService(db, fetcher),
     streams: new StreamStore(db, fetcher),
+    settings,
+    // Les tests remplacent TheMovieDB par un faux serveur local.
+    movies: new MovieInfoService(db, library, () => settings.get('tmdbApiKey'), {
+      apiUrl: process.env.EPIKODI_TMDB_URL,
+      imageUrl: process.env.EPIKODI_TMDB_IMAGE_URL,
+      fetcher,
+    }),
   });
   handleProtocol(library);
   void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture

@@ -54,7 +54,7 @@ describe('media player', () => {
   // Revient à la grille si la vidéo est affichée, puis clique sur la vidéo voulue.
   async function openVideo(title: string): Promise<void> {
     if (await launched.page.locator('#video-stage').isVisible()) await launched.page.click('#stage-back');
-    await launched.page.click(`.media-card[title="${title}"]`);
+    await launched.page.click(`.media-card[title="${title}"] ~ .card-play`);
   }
 
   it('starts playing a video when it is clicked', async () => {
