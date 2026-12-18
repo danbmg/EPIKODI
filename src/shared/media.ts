@@ -92,6 +92,30 @@ export interface Stream {
   lastPlayedAt: number | null;
 }
 
+// Infos d'un film trouvées sur TheMovieDB. `found` = false : aucune correspondance (mis en cache aussi).
+export interface MovieInfo {
+  mediaId: number;
+  query: string; // titre cherché
+  found: boolean;
+  tmdbId: number | null;
+  title: string | null;
+  originalTitle: string | null;
+  overview: string | null;
+  tagline: string | null;
+  year: number | null;
+  rating: number | null; // note moyenne sur 10
+  voteCount: number | null;
+  runtime: number | null; // minutes
+  genres: string[];
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  fetchedAt: number;
+}
+
+export interface Settings {
+  tmdbApiKey: string;
+}
+
 export interface ScanSummary {
   added: number;
   updated: number;

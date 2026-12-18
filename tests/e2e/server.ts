@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 
-export type Route = { body: string; type?: string; status?: number } | { file: string; type?: string; headers?: Record<string, string> };
+export type Route =
+  | { body: string; type?: string; status?: number }
+  | { file: string; type?: string; headers?: Record<string, string> }
+  | { handler: (url: URL) => Route };
 
 export interface TestServer {
   url: string;
@@ -30,7 +33,8 @@ export async function startServer(): Promise<TestServer> {
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     requests.push(url.pathname + url.search);
-    const route = routes.get(url.pathname);
+    let route = routes.get(url.pathname);
+    while (route && 'handler' in route) route = route.handler(url);
     response.setHeader('Access-Control-Allow-Origin', '*');
     if (!route) {
       response.writeHead(404).end('Not found');

@@ -22,6 +22,14 @@ const api: EpikodiApi = {
       return () => ipcRenderer.removeListener('library:changed', handler);
     },
   },
+  movies: {
+    cached: (mediaId) => ipcRenderer.invoke('movies:cached', mediaId),
+    lookup: (mediaId, query) => ipcRenderer.invoke('movies:lookup', mediaId, query),
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    update: (changes) => ipcRenderer.invoke('settings:update', changes),
+  },
   playlists: {
     list: () => ipcRenderer.invoke('playlists:list'),
     create: (name) => ipcRenderer.invoke('playlists:create', name),

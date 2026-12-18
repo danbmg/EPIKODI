@@ -1,7 +1,7 @@
 import { musicSection } from './music';
-import { placeholderSection } from './placeholder';
 import { playlistsSection } from './playlists';
 import { podcastsSection } from './podcasts';
+import { settingsSection } from './settings';
 import { sourcesSection } from './sources';
 import { videosSection } from './videos';
 import type { Section } from './section';
@@ -13,5 +13,5 @@ export const sections: Section[] = [
   playlistsSection,
   podcastsSection,
   sourcesSection,
-  placeholderSection('settings', 'Settings', 'settings', 'Settings are coming soon.'),
+  settingsSection,
 ];

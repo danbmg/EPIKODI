@@ -53,6 +53,12 @@ export function makeHlsStream(dir: string, seconds: number): string[] {
   return fs.readdirSync(dir).map((name) => path.join(dir, name));
 }
 
+// Image JPEG unie (affiche, pochette…).
+export function makeImage(file: string, color = 'blue', size = '200x300'): string {
+  ffmpeg(['-f', 'lavfi', '-i', `color=${color}:size=${size}`, '-frames:v', '1', file]);
+  return file;
+}
+
 // Octets sans structure reconnaissable : ffprobe et le lecteur échouent.
 export function makeCorruptFile(file: string): string {
   fs.writeFileSync(file, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));

@@ -6,6 +6,8 @@ import type { PlaylistStore } from './playlists';
 import type { PodcastService } from './podcasts';
 import { cleanTypedPath, type SourceManager } from './sources';
 import type { StreamStore } from './streams';
+import type { SettingsStore } from './settings';
+import type { MovieInfoService } from './tmdb';
 import type { MediaKind, Result } from '../shared/media';
 
 export interface Services {
@@ -14,6 +16,8 @@ export interface Services {
   playlists: PlaylistStore;
   podcasts: PodcastService;
   streams: StreamStore;
+  settings: SettingsStore;
+  movies: MovieInfoService;
 }
 
 // Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
@@ -59,7 +63,7 @@ export function notifyLibraryChanged(): void {
 }
 
 // Déclare les handlers IPC appelés par le preload.
-export function registerIpcHandlers({ library, sources, playlists, podcasts, streams }: Services): void {
+export function registerIpcHandlers({ library, sources, playlists, podcasts, streams, settings, movies }: Services): void {
   ipcMain.handle('app:version', () => app.getVersion());
 
   ipcMain.handle('sources:list', () => library.listSources());
@@ -83,6 +87,13 @@ export function registerIpcHandlers({ library, sources, playlists, podcasts, str
   ipcMain.handle('library:save-position', (_event, id: unknown, position: unknown) =>
     library.savePosition(assertId(id), assertPosition(position)),
   );
+
+  ipcMain.handle('movies:cached', (_event, id: unknown) => movies.cached(assertId(id)));
+  ipcMain.handle('movies:lookup', (_event, id: unknown, query: unknown) =>
+    toResult(() => movies.lookup(assertId(id), typeof query === 'string' ? query : undefined)),
+  );
+  ipcMain.handle('settings:get', () => settings.all());
+  ipcMain.handle('settings:update', (_event, changes: unknown) => toResult(() => settings.update(changes)));
 
   ipcMain.handle('playlists:list', () => playlists.list());
   ipcMain.handle('playlists:create', (_event, name: unknown) => toResult(() => playlists.create(name)));

@@ -11,13 +11,13 @@ export interface LaunchedApp {
 }
 
 // Lance l'app buildée (.vite/build) sans fenêtre visible. Sans `userData`, le profil est jetable.
-export async function launchApp(options: { userData?: string } = {}): Promise<LaunchedApp> {
+export async function launchApp(options: { userData?: string; env?: Record<string, string> } = {}): Promise<LaunchedApp> {
   const userData = options.userData ?? fs.mkdtempSync(path.join(os.tmpdir(), 'epikodi-e2e-'));
   const app = await electron.launch({
     // Sans écran, le décodage vidéo matériel échoue (H.264) : on force le décodage logiciel.
     args: ['--ozone-platform=headless', '--disable-accelerated-video-decode', '.'],
     cwd: path.resolve(__dirname, '../..'),
-    env: { ...process.env, EPIKODI_USER_DATA: userData },
+    env: { ...process.env, EPIKODI_USER_DATA: userData, ...options.env },
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');

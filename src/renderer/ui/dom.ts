@@ -23,6 +23,12 @@ export function append(parent: Node, ...children: Child[]): void {
   }
 }
 
+// Remplace le contenu de `parent` (les valeurs vides sont ignorées).
+export function replace(parent: Element, ...children: Child[]): void {
+  parent.replaceChildren();
+  append(parent, ...children);
+}
+
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing element #${id}`);

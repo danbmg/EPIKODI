@@ -96,6 +96,29 @@ const MIGRATIONS: string[] = [
      added_at INTEGER NOT NULL,
      last_played_at INTEGER
    );`,
+
+  // Réglages (clé API TheMovieDB…) et infos de films trouvées sur TheMovieDB (cache).
+  `CREATE TABLE settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   );
+   CREATE TABLE movie_info (
+     media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,
+     query TEXT NOT NULL,
+     tmdb_id INTEGER,
+     title TEXT,
+     original_title TEXT,
+     overview TEXT,
+     tagline TEXT,
+     release_date TEXT,
+     rating REAL,
+     vote_count INTEGER,
+     runtime INTEGER,
+     genres TEXT,
+     poster_path TEXT,
+     backdrop_path TEXT,
+     fetched_at INTEGER NOT NULL
+   );`,
 ];
 
 export function openDatabase(file: string): Db {

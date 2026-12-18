@@ -1,4 +1,4 @@
-import type { Episode, MediaItem, MediaKind, Playlist, PlaylistEntry, Podcast, Result, ScanSummary, Source, Stream } from './media';
+import type { Episode, MediaItem, MediaKind, MovieInfo, Playlist, PlaylistEntry, Podcast, Result, ScanSummary, Settings, Source, Stream } from './media';
 
 // Contrat entre la page et le process principal : tout ce que la page peut demander passe par ici.
 export interface EpikodiApi {
@@ -20,6 +20,16 @@ export interface EpikodiApi {
     savePosition(id: number, seconds: number): Promise<void>;
     // Appelé à chaque changement de la bibliothèque. Renvoie la fonction de désabonnement.
     onChanged(listener: () => void): () => void;
+  };
+  movies: {
+    // Infos TheMovieDB déjà en cache (null si jamais cherchées), sans requête.
+    cached(mediaId: number): Promise<MovieInfo | null>;
+    // Infos depuis le cache ou cherchées sur TheMovieDB ; `query` force un autre titre.
+    lookup(mediaId: number, query?: string): Promise<Result<MovieInfo>>;
+  };
+  settings: {
+    get(): Promise<Settings>;
+    update(changes: Partial<Settings>): Promise<Result<Settings>>;
   };
   playlists: {
     list(): Promise<Playlist[]>;

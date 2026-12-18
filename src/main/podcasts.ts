@@ -4,7 +4,7 @@ import { parseFeed, type Feed } from './rss';
 import { describeNetworkError } from './streams';
 import type { Episode, Podcast } from '../shared/media';
 
-export type Fetcher = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
+export type Fetcher = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<Response>;
 
 const FETCH_TIMEOUT_MS = 15_000;
 
