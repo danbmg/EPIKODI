@@ -7,6 +7,7 @@ const api: EpikodiApi = {
   sources: {
     list: () => ipcRenderer.invoke('sources:list'),
     add: () => ipcRenderer.invoke('sources:add'),
+    addPath: (path) => ipcRenderer.invoke('sources:add-path', path),
     remove: (id) => ipcRenderer.invoke('sources:remove', id),
     rescan: (id) => ipcRenderer.invoke('sources:rescan', id),
   },
@@ -30,6 +31,11 @@ const api: EpikodiApi = {
     add: (id, mediaIds) => ipcRenderer.invoke('playlists:add', id, mediaIds),
     removeEntry: (id, entryId) => ipcRenderer.invoke('playlists:remove-entry', id, entryId),
     moveEntry: (id, entryId, to) => ipcRenderer.invoke('playlists:move-entry', id, entryId, to),
+  },
+  streams: {
+    list: () => ipcRenderer.invoke('streams:list'),
+    open: (url) => ipcRenderer.invoke('streams:open', url),
+    remove: (id) => ipcRenderer.invoke('streams:remove', id),
   },
   podcasts: {
     list: () => ipcRenderer.invoke('podcasts:list'),

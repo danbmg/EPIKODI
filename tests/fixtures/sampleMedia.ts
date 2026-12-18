@@ -44,6 +44,15 @@ export function makeSong(file: string, seconds: number, tags: SongTags = {}, wit
   return file;
 }
 
+// Flux HLS (playlist .m3u8 + segments .ts) dans `dir`. Renvoie les fichiers créés.
+export function makeHlsStream(dir: string, seconds: number): string[] {
+  fs.mkdirSync(dir, { recursive: true });
+  ffmpeg(['-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=320x240:rate=25`, '-f', 'lavfi', '-i', `sine=duration=${seconds}`,
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod',
+    path.join(dir, 'index.m3u8')]);
+  return fs.readdirSync(dir).map((name) => path.join(dir, name));
+}
+
 // Octets sans structure reconnaissable : ffprobe et le lecteur échouent.
 export function makeCorruptFile(file: string): string {
   fs.writeFileSync(file, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));

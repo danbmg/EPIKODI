@@ -1,4 +1,4 @@
-import type { Episode, MediaItem, MediaKind, Playlist, PlaylistEntry, Podcast, Result, ScanSummary, Source } from './media';
+import type { Episode, MediaItem, MediaKind, Playlist, PlaylistEntry, Podcast, Result, ScanSummary, Source, Stream } from './media';
 
 // Contrat entre la page et le process principal : tout ce que la page peut demander passe par ici.
 export interface EpikodiApi {
@@ -7,6 +7,8 @@ export interface EpikodiApi {
     list(): Promise<Source[]>;
     // Ouvre le sélecteur de dossier puis scanne le dossier choisi. `null` si l'utilisateur annule.
     add(): Promise<Result<{ source: Source; summary: ScanSummary } | null>>;
+    // Ajoute un dossier dont le chemin est saisi (partage réseau monté : /mnt/nas, \\serveur\partage…).
+    addPath(path: string): Promise<Result<{ source: Source; summary: ScanSummary }>>;
     remove(id: number): Promise<Result<void>>;
     rescan(id: number): Promise<Result<ScanSummary>>;
   };
@@ -29,6 +31,12 @@ export interface EpikodiApi {
     add(id: number, mediaIds: number[]): Promise<Result<number>>;
     removeEntry(id: number, entryId: number): Promise<void>;
     moveEntry(id: number, entryId: number, to: number): Promise<void>;
+  };
+  streams: {
+    list(): Promise<Stream[]>;
+    // Vérifie que le flux répond, puis le garde dans les flux récents.
+    open(url: string): Promise<Result<Stream>>;
+    remove(id: number): Promise<void>;
   };
   podcasts: {
     list(): Promise<Podcast[]>;

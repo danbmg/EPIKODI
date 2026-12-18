@@ -1,24 +1,36 @@
 import { el } from '../ui/dom';
 import { icon } from '../ui/icons';
-import { confirmDialog } from '../ui/confirm';
+import { confirmDialog, promptDialog } from '../ui/confirm';
+import { fromStream } from '../player/playable';
 import type { Section } from './section';
 import { plural } from '../library/format';
-import type { ScanSummary, Source } from '../../shared/media';
+import type { ScanSummary, Source, Stream } from '../../shared/media';
 
 function describeScan(summary: ScanSummary): string {
   return `Scan done: ${summary.added} added, ${summary.updated} updated, ${summary.removed} removed (${plural(summary.total, 'file')}).`;
 }
 
-// Section "Sources" : ajouter, rescanner et retirer les dossiers suivis.
+// Section "Sources" : dossiers suivis (locaux ou partages réseau montés) et flux ouverts par leur adresse.
 export const sourcesSection: Section = {
   id: 'sources',
   label: 'Sources',
   icon: 'sources',
-  render(container) {
+  render(container, context) {
     const addButton = el('button', { type: 'button', class: 'button primary', id: 'add-source' }, icon('folder'), 'Add folder');
+    const addPathButton = el('button', { type: 'button', class: 'button', id: 'add-network-source', title: 'Type the path of a mounted network share' }, icon('network'), 'Add network folder');
+    const openStreamButton = el('button', { type: 'button', class: 'button', id: 'open-stream' }, icon('link'), 'Open a stream');
     const status = el('p', { class: 'status', role: 'status', id: 'sources-status' });
     const list = el('ul', { class: 'source-list', id: 'source-list' });
-    container.append(el('header', { class: 'section-header' }, el('h1', {}, 'Sources'), addButton), status, list);
+    const streamList = el('ul', { class: 'source-list', id: 'stream-list' });
+    container.append(
+      el('header', { class: 'section-header' }, el('h1', {}, 'Sources'), el('div', { class: 'toolbar' }, addPathButton, addButton)),
+      status,
+      el('h2', { class: 'subsection-title' }, 'Folders'),
+      list,
+      el('div', { class: 'subsection-header' }, el('h2', { class: 'subsection-title' }, 'Streams'), openStreamButton),
+      el('p', { class: 'subsection-hint' }, 'Play a video, an HLS live stream or a web radio from its address (http:// or https://).'),
+      streamList,
+    );
 
     let busy = false;
 
@@ -72,28 +84,70 @@ export const sourcesSection: Section = {
 
       return el(
         'li',
-        { class: 'source', 'data-path': source.path },
-        el('span', { class: 'source-icon' }, icon('folder')),
+        { class: `source${source.lastError ? ' has-error' : ''}`, 'data-path': source.path },
+        el('span', { class: 'source-icon' }, icon(source.network ? 'network' : 'folder')),
         el(
           'div',
           { class: 'source-info' },
-          el('div', { class: 'source-path', title: source.path }, source.path),
+          el(
+            'div',
+            { class: 'source-path', title: source.path },
+            source.path,
+            source.network ? el('span', { class: 'tag' }, 'Network') : null,
+            source.lastError ? el('span', { class: 'tag error' }, 'Unreachable') : null,
+          ),
           el(
             'div',
             { class: 'source-meta' },
             `${plural(source.videoCount, 'video')} · ${plural(source.audioCount, 'audio file')} · last scan: ${lastScan}`,
           ),
+          source.lastError ? el('div', { class: 'source-error' }, source.lastError) : null,
         ),
         el('div', { class: 'source-actions' }, rescan, remove),
       );
     }
 
+    function streamRow(stream: Stream): HTMLLIElement {
+      const play = el('button', { type: 'button', class: 'button', 'data-action': 'play' }, icon('play'), 'Play');
+      const remove = el('button', { type: 'button', class: 'icon-button', 'data-action': 'remove', title: 'Remove from the list' }, icon('close'));
+      play.addEventListener('click', () => void playStream(stream.url));
+      remove.addEventListener('click', async () => {
+        await window.epikodi.streams.remove(stream.id);
+        await refresh();
+      });
+      return el(
+        'li',
+        { class: 'source stream', 'data-stream-id': stream.id },
+        el('span', { class: 'source-icon' }, icon(stream.kind === 'audio' ? 'radio' : 'videos')),
+        el(
+          'div',
+          { class: 'source-info' },
+          el('div', { class: 'source-path stream-title' }, stream.title),
+          el('div', { class: 'source-meta', title: stream.url }, stream.url),
+        ),
+        el('div', { class: 'source-actions' }, play, remove),
+      );
+    }
+
+    // Vérifie le flux (le main process le contacte), puis le lit.
+    function playStream(url: string): Promise<void> {
+      return run('Connecting to the stream…', async () => {
+        const result = await window.epikodi.streams.open(url);
+        if (!result.ok) throw new Error(result.error);
+        const playable = fromStream(result.value);
+        void context.player.play(playable, [playable]);
+        return `Playing “${result.value.title}”.`;
+      });
+    }
+
     async function refresh(): Promise<void> {
-      const sources = await window.epikodi.sources.list();
+      const [sources, streams] = await Promise.all([window.epikodi.sources.list(), window.epikodi.streams.list()]);
       list.replaceChildren(...sources.map(sourceRow));
       if (sources.length === 0) {
         list.append(el('li', { class: 'empty-state' }, 'No folders yet. Click “Add folder” to scan your media.'));
       }
+      streamList.replaceChildren(...streams.map(streamRow));
+      if (streams.length === 0) streamList.append(el('li', { class: 'empty-row muted' }, 'No streams yet.'));
     }
 
     addButton.addEventListener('click', () =>
@@ -103,6 +157,22 @@ export const sourcesSection: Section = {
         return result.value ? describeScan(result.value.summary) : null;
       }),
     );
+    addPathButton.addEventListener('click', async () => {
+      const folder = await promptDialog('Path of a mounted network share (or any folder)', {
+        confirmLabel: 'Add',
+        placeholder: '/mnt/nas/movies or \\\\server\\share',
+      });
+      if (folder === null) return;
+      await run('Scanning…', async () => {
+        const result = await window.epikodi.sources.addPath(folder);
+        if (!result.ok) throw new Error(result.error);
+        return describeScan(result.value.summary);
+      });
+    });
+    openStreamButton.addEventListener('click', async () => {
+      const url = await promptDialog('Address of the stream', { confirmLabel: 'Play', placeholder: 'https://example.com/live.m3u8' });
+      if (url !== null) await playStream(url);
+    });
 
     const unsubscribe = window.epikodi.library.onChanged(() => {
       if (!busy) void refresh();

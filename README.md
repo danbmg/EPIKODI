@@ -46,6 +46,12 @@ npm start
 9. **Podcasts**: click **Add podcast** and paste the address of an RSS feed. Episodes are listed with their
    date and duration and are streamed from the internet. An episode played to the end is marked as played
    (or mark it by hand); **Refresh** fetches new episodes. The position in an episode is saved.
+10. **Network**: a network share (SMB, NFS…) mounted on the computer is added like any folder, with
+    **Add folder** or by typing its path with **Add network folder** (`/mnt/nas/movies`, `\\server\share`).
+    It is tagged *Network*. A folder that is offline or does not answer within 5 seconds is shown as
+    *Unreachable* with the reason; its media stay in the library and the app keeps working.
+    **Open a stream** plays a video, an HLS live stream (`.m3u8`) or a web radio from its http(s) address;
+    opened streams stay in the **Streams** list.
 
 Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
 `M` mute.
@@ -86,6 +92,7 @@ src/
     playlists.ts  Playlists and their items
     rss.ts        RSS feed parsing (podcasts)
     podcasts.ts   Podcast subscriptions and episodes
+    streams.ts    Streams opened by URL (HTTP, HLS, web radios)
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
     protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id

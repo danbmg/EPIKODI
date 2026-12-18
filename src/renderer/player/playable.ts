@@ -1,4 +1,4 @@
-import type { Episode, MediaItem, MediaKind } from '../../shared/media';
+import type { Episode, MediaItem, MediaKind, Stream } from '../../shared/media';
 
 // Tout ce que le lecteur sait jouer (média de la bibliothèque, épisode de podcast…), sous une forme commune.
 export interface Playable {
@@ -53,6 +53,23 @@ export function fromEpisode(episode: Episode, podcast: PodcastInfo): Playable {
     episode,
     position: episode.position,
     resumable: true, // les épisodes sont longs : on propose toujours de reprendre
+  };
+}
+
+// Flux ouvert par son URL : en direct ou non, on ne garde pas de position.
+export function fromStream(stream: Stream): Playable {
+  return {
+    key: `stream:${stream.id}`,
+    kind: stream.kind,
+    title: stream.title,
+    subtitle: new URL(stream.url).host,
+    src: stream.url,
+    artwork: null,
+    duration: null,
+    media: null,
+    episode: null,
+    position: 0,
+    resumable: false,
   };
 }
 

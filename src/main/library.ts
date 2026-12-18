@@ -5,7 +5,7 @@ import type { MediaMetadata } from './metadata';
 import type { MediaItem, MediaKind, ScanSummary, Source } from '../shared/media';
 
 const SOURCE_COLUMNS = `
-  s.id, s.path, s.added_at AS addedAt, s.last_scan_at AS lastScanAt,
+  s.id, s.path, s.added_at AS addedAt, s.last_scan_at AS lastScanAt, s.network, s.last_error AS lastError,
   COALESCE(SUM(m.kind = 'video'), 0) AS videoCount,
   COALESCE(SUM(m.kind = 'audio'), 0) AS audioCount`;
 
@@ -21,6 +21,9 @@ export function mediaColumns(table = 'media'): string {
 
 const MEDIA_COLUMNS = mediaColumns();
 
+type SourceRow = Omit<Source, 'network'> & { network: number };
+const toSource = (row: SourceRow): Source => ({ ...row, network: row.network === 1 });
+
 // Titre par défaut d'un média : le nom du fichier sans extension.
 export function titleFromPath(filePath: string): string {
   return path.parse(filePath).name;
@@ -31,20 +34,30 @@ export class MediaLibrary {
   constructor(private readonly db: Db) {}
 
   listSources(): Source[] {
-    return this.db
-      .prepare(`SELECT ${SOURCE_COLUMNS} FROM sources s LEFT JOIN media m ON m.source_id = s.id GROUP BY s.id ORDER BY s.path`)
-      .all() as Source[];
+    return (
+      this.db
+        .prepare(`SELECT ${SOURCE_COLUMNS} FROM sources s LEFT JOIN media m ON m.source_id = s.id GROUP BY s.id ORDER BY s.path`)
+        .all() as SourceRow[]
+    ).map(toSource);
   }
 
   getSource(id: number): Source | undefined {
-    return this.db
+    const row = this.db
       .prepare(`SELECT ${SOURCE_COLUMNS} FROM sources s LEFT JOIN media m ON m.source_id = s.id WHERE s.id = ? GROUP BY s.id`)
-      .get(id) as Source | undefined;
+      .get(id) as SourceRow | undefined;
+    return row ? toSource(row) : undefined;
   }
 
-  insertSource(folder: string, now = Date.now()): Source {
-    const { lastInsertRowid } = this.db.prepare('INSERT INTO sources (path, added_at) VALUES (?, ?)').run(folder, now);
+  insertSource(folder: string, now = Date.now(), network = false): Source {
+    const { lastInsertRowid } = this.db
+      .prepare('INSERT INTO sources (path, added_at, network) VALUES (?, ?, ?)')
+      .run(folder, now, network ? 1 : 0);
     return this.getSource(Number(lastInsertRowid)) as Source;
+  }
+
+  // Erreur du dernier scan (null = le dernier scan a réussi).
+  setSourceError(id: number, message: string | null): void {
+    this.db.prepare('UPDATE sources SET last_error = ? WHERE id = ?').run(message, id);
   }
 
   // Supprime la source et ses médias (ON DELETE CASCADE). Renvoie false si elle n'existait pas.

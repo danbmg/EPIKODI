@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 
-export type Route = { body: string; type?: string; status?: number } | { file: string; type?: string };
+export type Route = { body: string; type?: string; status?: number } | { file: string; type?: string; headers?: Record<string, string> };
 
 export interface TestServer {
   url: string;
@@ -42,6 +42,7 @@ export async function startServer(): Promise<TestServer> {
     }
     const size = fs.statSync(route.file).size;
     const type = route.type ?? TYPES[path.extname(route.file)] ?? 'application/octet-stream';
+    for (const [name, value] of Object.entries(route.headers ?? {})) response.setHeader(name, value);
     const match = request.headers.range?.match(/bytes=(\d*)-(\d*)/);
     if (match && match[1] !== '') {
       const start = Number(match[1]);
