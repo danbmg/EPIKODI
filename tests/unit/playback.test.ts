@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describePlaybackError, describeUnsupportedVideo, resumePoint } from '../../src/renderer/player/playback';
+import { describePlaybackError, describeStreamError, describeUnsupportedVideo, resumePoint } from '../../src/renderer/player/playback';
 
 describe('resumePoint', () => {
   it('offers to resume in the middle of a video', () => {
@@ -34,5 +34,13 @@ describe('playback error messages', () => {
     expect(describePlaybackError({ ...item, metadataStatus: 'error' }, 4, false)).toMatch(/unreadable or corrupted/);
     expect(describePlaybackError(item, 4, true)).toMatch(/could not be found/);
     expect(describePlaybackError(item, 2, false)).toMatch(/could not be read/);
+  });
+});
+
+describe('describeStreamError', () => {
+  it('explains why a remote episode or stream cannot be played', () => {
+    expect(describeStreamError('Ep 1', 2)).toBe('“Ep 1” could not be downloaded. Check your internet connection and try again.');
+    expect(describeStreamError('Ep 1', 3)).toMatch(/could not be decoded/);
+    expect(describeStreamError('Ep 1', 4)).toBe('“Ep 1” cannot be played: the address is unreachable or its format is not supported.');
   });
 });

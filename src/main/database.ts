@@ -56,6 +56,34 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX playlist_items_order ON playlist_items(playlist_id, position);
    CREATE INDEX playlist_items_media ON playlist_items(media_id);`,
+
+  // Podcasts suivis par leur flux RSS, et leurs épisodes (lus en streaming).
+  `CREATE TABLE podcasts (
+     id INTEGER PRIMARY KEY,
+     feed_url TEXT NOT NULL UNIQUE,
+     title TEXT NOT NULL,
+     author TEXT,
+     description TEXT,
+     image_url TEXT,
+     link TEXT,
+     added_at INTEGER NOT NULL,
+     refreshed_at INTEGER
+   );
+   CREATE TABLE episodes (
+     id INTEGER PRIMARY KEY,
+     podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+     guid TEXT NOT NULL,
+     title TEXT NOT NULL,
+     description TEXT,
+     published_at INTEGER,
+     duration REAL,
+     url TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('video', 'audio')),
+     played INTEGER NOT NULL DEFAULT 0,
+     position REAL NOT NULL DEFAULT 0,
+     UNIQUE (podcast_id, guid)
+   );
+   CREATE INDEX episodes_podcast ON episodes(podcast_id, published_at);`,
 ];
 
 export function openDatabase(file: string): Db {
