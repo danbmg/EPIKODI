@@ -53,6 +53,33 @@ export interface PlaylistEntry {
   item: MediaItem;
 }
 
+export interface Podcast {
+  id: number;
+  feedUrl: string;
+  title: string;
+  author: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  link: string | null;
+  addedAt: number;
+  refreshedAt: number | null;
+  episodeCount: number;
+  unplayedCount: number;
+}
+
+export interface Episode {
+  id: number;
+  podcastId: number;
+  title: string;
+  description: string | null;
+  publishedAt: number | null;
+  duration: number | null;
+  url: string; // fichier audio / vidéo lu en streaming
+  kind: MediaKind;
+  played: boolean;
+  position: number;
+}
+
 export interface ScanSummary {
   added: number;
   updated: number;

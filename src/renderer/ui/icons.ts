@@ -30,6 +30,7 @@ const PATHS = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   playNext: '<path d="M4 6h10M4 12h10M4 18h6"/><path d="M15 14v6l5-3z" fill="currentColor"/>',
 } as const;
 

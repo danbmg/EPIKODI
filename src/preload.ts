@@ -31,6 +31,16 @@ const api: EpikodiApi = {
     removeEntry: (id, entryId) => ipcRenderer.invoke('playlists:remove-entry', id, entryId),
     moveEntry: (id, entryId, to) => ipcRenderer.invoke('playlists:move-entry', id, entryId, to),
   },
+  podcasts: {
+    list: () => ipcRenderer.invoke('podcasts:list'),
+    add: (url) => ipcRenderer.invoke('podcasts:add', url),
+    remove: (id) => ipcRenderer.invoke('podcasts:remove', id),
+    refresh: (id) => ipcRenderer.invoke('podcasts:refresh', id),
+    episodes: (podcastId) => ipcRenderer.invoke('podcasts:episodes', podcastId),
+    episode: (id) => ipcRenderer.invoke('podcasts:episode', id),
+    setPlayed: (episodeId, played) => ipcRenderer.invoke('podcasts:set-played', episodeId, played),
+    savePosition: (episodeId, seconds) => ipcRenderer.invoke('podcasts:save-position', episodeId, seconds),
+  },
 };
 
 contextBridge.exposeInMainWorld('epikodi', api);

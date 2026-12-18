@@ -1,4 +1,4 @@
-import type { MediaItem, MediaKind, Playlist, PlaylistEntry, Result, ScanSummary, Source } from './media';
+import type { Episode, MediaItem, MediaKind, Playlist, PlaylistEntry, Podcast, Result, ScanSummary, Source } from './media';
 
 // Contrat entre la page et le process principal : tout ce que la page peut demander passe par ici.
 export interface EpikodiApi {
@@ -29,5 +29,16 @@ export interface EpikodiApi {
     add(id: number, mediaIds: number[]): Promise<Result<number>>;
     removeEntry(id: number, entryId: number): Promise<void>;
     moveEntry(id: number, entryId: number, to: number): Promise<void>;
+  };
+  podcasts: {
+    list(): Promise<Podcast[]>;
+    // Télécharge le flux RSS et s'abonne au podcast.
+    add(url: string): Promise<Result<Podcast>>;
+    remove(id: number): Promise<Result<void>>;
+    refresh(id: number): Promise<Result<{ podcast: Podcast; added: number }>>;
+    episodes(podcastId: number): Promise<Episode[]>;
+    episode(id: number): Promise<Episode | null>;
+    setPlayed(episodeId: number, played: boolean): Promise<void>;
+    savePosition(episodeId: number, seconds: number): Promise<void>;
   };
 }

@@ -36,3 +36,10 @@ export function describePlaybackError(item: Describable, code: number | undefine
 export function describeUnsupportedVideo(item: Describable): string {
   return `“${item.title}” cannot be played: its video codec (${item.videoCodec ?? 'unknown'}) is not supported.`;
 }
+
+// Message clair pour un contenu distant (épisode de podcast, flux) qui ne peut pas être lu.
+export function describeStreamError(title: string, code: number | undefined): string {
+  if (code === MEDIA_ERR_NETWORK) return `“${title}” could not be downloaded. Check your internet connection and try again.`;
+  if (code === MEDIA_ERR_DECODE) return `“${title}” could not be decoded. The file may be damaged.`;
+  return `“${title}” cannot be played: the address is unreachable or its format is not supported.`;
+}

@@ -43,6 +43,9 @@ npm start
    play button and are remembered.
 8. **Playlists**: create, rename and delete playlists in the **Playlists** section, play them in order or
    shuffled, reorder or remove their items. They are saved in the database.
+9. **Podcasts**: click **Add podcast** and paste the address of an RSS feed. Episodes are listed with their
+   date and duration and are streamed from the internet. An episode played to the end is marked as played
+   (or mark it by hand); **Refresh** fetches new episodes. The position in an episode is saved.
 
 Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
 `M` mute.
@@ -81,6 +84,8 @@ src/
     scanner.ts    Recursive folder scan
     sources.ts    Add / remove / rescan a source
     playlists.ts  Playlists and their items
+    rss.ts        RSS feed parsing (podcasts)
+    podcasts.ts   Podcast subscriptions and episodes
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
     protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id

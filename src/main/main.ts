@@ -8,6 +8,7 @@ import { notifyLibraryChanged, registerIpcHandlers } from './ipc';
 import { MediaLibrary } from './library';
 import { createMediaTools } from './metadata';
 import { PlaylistStore } from './playlists';
+import { PodcastService } from './podcasts';
 import { handleProtocol, registerSchemePrivileges } from './protocol';
 import { SourceManager } from './sources';
 
@@ -78,7 +79,7 @@ app.on('ready', () => {
     notifyLibraryChanged();
     void indexer.schedule();
   });
-  registerIpcHandlers({ library, sources, playlists: new PlaylistStore(db) });
+  registerIpcHandlers({ library, sources, playlists: new PlaylistStore(db), podcasts: new PodcastService(db) });
   handleProtocol(library);
   void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture
 

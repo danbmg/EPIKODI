@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { UserError } from './errors';
 import type { MediaLibrary } from './library';
 import type { PlaylistStore } from './playlists';
+import type { PodcastService } from './podcasts';
 import type { SourceManager } from './sources';
 import type { MediaKind, Result } from '../shared/media';
 
@@ -10,6 +11,7 @@ export interface Services {
   library: MediaLibrary;
   sources: SourceManager;
   playlists: PlaylistStore;
+  podcasts: PodcastService;
 }
 
 // Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
@@ -55,7 +57,7 @@ export function notifyLibraryChanged(): void {
 }
 
 // Déclare les handlers IPC appelés par le preload.
-export function registerIpcHandlers({ library, sources, playlists }: Services): void {
+export function registerIpcHandlers({ library, sources, playlists, podcasts }: Services): void {
   ipcMain.handle('app:version', () => app.getVersion());
 
   ipcMain.handle('sources:list', () => library.listSources());
@@ -92,5 +94,16 @@ export function registerIpcHandlers({ library, sources, playlists }: Services): 
   );
   ipcMain.handle('playlists:move-entry', (_event, id: unknown, entryId: unknown, to: unknown) =>
     playlists.moveEntry(assertId(id), assertId(entryId), assertIndex(to)),
+  );
+
+  ipcMain.handle('podcasts:list', () => podcasts.list());
+  ipcMain.handle('podcasts:add', (_event, url: unknown) => toResult(() => podcasts.add(url)));
+  ipcMain.handle('podcasts:remove', (_event, id: unknown) => toResult(() => podcasts.remove(assertId(id))));
+  ipcMain.handle('podcasts:refresh', (_event, id: unknown) => toResult(() => podcasts.refresh(assertId(id))));
+  ipcMain.handle('podcasts:episodes', (_event, id: unknown) => podcasts.episodes(assertId(id)));
+  ipcMain.handle('podcasts:episode', (_event, id: unknown) => podcasts.episode(assertId(id)) ?? null);
+  ipcMain.handle('podcasts:set-played', (_event, id: unknown, played: unknown) => podcasts.setPlayed(assertId(id), played === true));
+  ipcMain.handle('podcasts:save-position', (_event, id: unknown, position: unknown) =>
+    podcasts.savePosition(assertId(id), assertPosition(position)),
   );
 }

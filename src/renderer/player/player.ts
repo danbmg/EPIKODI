@@ -2,8 +2,8 @@ import { byId } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { askChoice } from '../ui/confirm';
 import { formatDuration } from '../library/format';
-import { describePlaybackError, describeUnsupportedVideo, resumePoint } from './playback';
-import { refreshPlayable, savePlayablePosition, type Playable } from './playable';
+import { describePlaybackError, describeStreamError, describeUnsupportedVideo, resumePoint } from './playback';
+import { finishPlayable, refreshPlayable, savePlayablePosition, type Playable } from './playable';
 import { PlayQueue, type QueueEntry, type RepeatMode } from './queue';
 
 export interface QueueState {
@@ -238,7 +238,7 @@ export function createPlayer(): Player {
     const playing = current;
     const code = media.error.code;
     if (!playing.media) {
-      showError(`“${playing.title}” could not be played (${media.error.message || 'unreachable or unsupported'}).`);
+      showError(describeStreamError(playing.title, code));
       return;
     }
     // Un fichier disparu donne la même erreur qu'un format inconnu : on vérifie pour afficher le bon message.
@@ -255,9 +255,13 @@ export function createPlayer(): Player {
     updateButtons();
     savePosition(true);
   });
-  media.addEventListener('ended', () => {
+  media.addEventListener('ended', async () => {
     savePosition(true);
     updateButtons();
+    if (current) {
+      await finishPlayable(current);
+      notify(); // les vues affichent le nouvel état (épisode lu…)
+    }
     // La musique enchaîne toujours ; les vidéos seulement dans une file construite exprès.
     if (current?.kind === 'audio' || continuous || queue.repeat === 'one') void move(() => queue.next(true));
   });
