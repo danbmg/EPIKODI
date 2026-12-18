@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openDatabase, type Db } from '../../src/main/database';
 import { MediaLibrary } from '../../src/main/library';
-import { findOverlap, SourceManager } from '../../src/main/sources';
+import { cleanTypedPath, findOverlap, looksLikeNetworkPath, SourceManager } from '../../src/main/sources';
 import { makeTree, removeTree, writeFile } from './helpers';
 
 describe('findOverlap', () => {
@@ -16,6 +16,23 @@ describe('findOverlap', () => {
     expect(findOverlap('/media', ['/media'])).toMatch(/already in your library/);
     expect(findOverlap('/media/movies', ['/media'])).toMatch(/already included/);
     expect(findOverlap('/media', ['/media/movies'])).toMatch(/contains the existing source/);
+  });
+});
+
+describe('network paths', () => {
+  it('recognizes network shares by their path', () => {
+    expect(looksLikeNetworkPath('\\\\nas\\movies')).toBe(true);
+    expect(looksLikeNetworkPath('//nas/movies')).toBe(true);
+    expect(looksLikeNetworkPath('/run/user/1000/gvfs/smb-share:server=nas,share=movies')).toBe(true);
+    expect(looksLikeNetworkPath('/home/me/Videos')).toBe(false);
+  });
+
+  it('only accepts full paths when a folder is typed', () => {
+    expect(cleanTypedPath('  /mnt/nas/movies ')).toBe('/mnt/nas/movies');
+    expect(cleanTypedPath('//nas/movies')).toBe('//nas/movies');
+    expect(() => cleanTypedPath('movies')).toThrow('Enter a full path');
+    expect(() => cleanTypedPath('')).toThrow('Enter the path');
+    expect(() => cleanTypedPath('smb://nas/movies')).toThrow('must be mounted first');
   });
 });
 
@@ -94,5 +111,39 @@ describe('SourceManager', () => {
     const first = manager.rescan(source.id);
     await expect(manager.rescan(source.id)).rejects.toThrow(/already being scanned/);
     await first;
+  });
+
+  it('marks a source on a network share', async () => {
+    const networked = new SourceManager(library, onChange, { isNetwork: async () => true });
+    const { source } = await networked.add(path.join(root, 'movies'));
+    expect(source.network).toBe(true);
+  });
+
+  it('remembers why the last scan failed, and forgets it after a good scan', async () => {
+    const folder = path.join(root, 'music');
+    const { source } = await manager.add(folder);
+    expect(source.lastError).toBeNull();
+    fs.renameSync(folder, path.join(root, 'music-moved'));
+    await expect(manager.rescan(source.id)).rejects.toThrow(/Folder not found/);
+    expect(library.getSource(source.id)?.lastError).toMatch(/Folder not found/);
+
+    fs.renameSync(path.join(root, 'music-moved'), folder);
+    await manager.rescan(source.id);
+    expect(library.getSource(source.id)?.lastError).toBeNull();
+  });
+
+  it('gives up on a folder that does not answer, without blocking', async () => {
+    const { source } = await manager.add(root);
+    let answer: (value: boolean) => void = () => {};
+    const frozen = new SourceManager(library, onChange, {
+      isDirectory: () => new Promise((resolve) => (answer = resolve)), // partage figé : ne répond jamais
+      accessTimeoutMs: 50,
+    });
+    const started = Date.now();
+    await expect(frozen.rescan(source.id)).rejects.toThrow(/cannot be reached: it did not answer in time/);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(library.getSource(source.id)?.lastError).toMatch(/cannot be reached/);
+    expect(library.listMedia('video')).toHaveLength(2); // médias conservés
+    answer(true);
   });
 });

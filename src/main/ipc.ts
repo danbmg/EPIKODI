@@ -4,7 +4,8 @@ import { UserError } from './errors';
 import type { MediaLibrary } from './library';
 import type { PlaylistStore } from './playlists';
 import type { PodcastService } from './podcasts';
-import type { SourceManager } from './sources';
+import { cleanTypedPath, type SourceManager } from './sources';
+import type { StreamStore } from './streams';
 import type { MediaKind, Result } from '../shared/media';
 
 export interface Services {
@@ -12,6 +13,7 @@ export interface Services {
   sources: SourceManager;
   playlists: PlaylistStore;
   podcasts: PodcastService;
+  streams: StreamStore;
 }
 
 // Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
@@ -57,7 +59,7 @@ export function notifyLibraryChanged(): void {
 }
 
 // Déclare les handlers IPC appelés par le preload.
-export function registerIpcHandlers({ library, sources, playlists, podcasts }: Services): void {
+export function registerIpcHandlers({ library, sources, playlists, podcasts, streams }: Services): void {
   ipcMain.handle('app:version', () => app.getVersion());
 
   ipcMain.handle('sources:list', () => library.listSources());
@@ -68,6 +70,7 @@ export function registerIpcHandlers({ library, sources, playlists, podcasts }: S
     if (choice.canceled || choice.filePaths.length === 0) return { ok: true, value: null };
     return toResult(() => sources.add(choice.filePaths[0]));
   });
+  ipcMain.handle('sources:add-path', (_event, folder: unknown) => toResult(() => sources.add(cleanTypedPath(folder))));
   ipcMain.handle('sources:remove', (_event, id: unknown) => toResult(() => sources.remove(assertId(id))));
   ipcMain.handle('sources:rescan', (_event, id: unknown) => toResult(() => sources.rescan(assertId(id))));
 
@@ -95,6 +98,10 @@ export function registerIpcHandlers({ library, sources, playlists, podcasts }: S
   ipcMain.handle('playlists:move-entry', (_event, id: unknown, entryId: unknown, to: unknown) =>
     playlists.moveEntry(assertId(id), assertId(entryId), assertIndex(to)),
   );
+
+  ipcMain.handle('streams:list', () => streams.list());
+  ipcMain.handle('streams:open', (_event, url: unknown) => toResult(() => streams.open(url)));
+  ipcMain.handle('streams:remove', (_event, id: unknown) => streams.remove(assertId(id)));
 
   ipcMain.handle('podcasts:list', () => podcasts.list());
   ipcMain.handle('podcasts:add', (_event, url: unknown) => toResult(() => podcasts.add(url)));

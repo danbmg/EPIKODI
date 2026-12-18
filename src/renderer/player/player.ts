@@ -106,7 +106,8 @@ export function createPlayer(): Player {
     seek.max = String(duration || 0);
     if (!seeking) seek.value = String(media.currentTime || 0);
     timeCurrent.textContent = formatDuration(seeking ? Number(seek.value) : media.currentTime) || '0:00';
-    timeTotal.textContent = formatDuration(duration) || '0:00';
+    // Un flux en direct (radio, HLS live) n'a pas de fin.
+    timeTotal.textContent = media.duration === Infinity ? 'Live' : formatDuration(duration) || '0:00';
   }
 
   function showStage(visible: boolean): void {
@@ -228,6 +229,13 @@ export function createPlayer(): Player {
     if (current?.kind === 'video' && item?.videoCodec && media.videoWidth === 0) {
       showError(describeUnsupportedVideo(item));
       return;
+    }
+    // Flux distant annoncé comme vidéo mais sans image (HLS audio) : affichage audio.
+    if (current?.kind === 'video' && !item && media.videoWidth === 0) {
+      current = { ...current, kind: 'audio' };
+      showStage(false);
+      nowPlaying.disabled = true;
+      updateButtons();
     }
     if (startAt > 0) media.currentTime = startAt;
     startAt = 0;

@@ -9,6 +9,8 @@ export interface Source {
   lastScanAt: number | null;
   videoCount: number;
   audioCount: number;
+  network: boolean; // dossier sur un partage réseau (SMB, NFS…)
+  lastError: string | null; // erreur du dernier scan (dossier injoignable…)
 }
 
 export type MetadataStatus = 'pending' | 'done' | 'error';
@@ -78,6 +80,16 @@ export interface Episode {
   kind: MediaKind;
   played: boolean;
   position: number;
+}
+
+// Flux ouvert par son URL (HTTP, HLS, radio…).
+export interface Stream {
+  id: number;
+  url: string;
+  title: string;
+  kind: MediaKind;
+  addedAt: number;
+  lastPlayedAt: number | null;
 }
 
 export interface ScanSummary {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu } from 'electron';
+import { app, BrowserWindow, Menu, net } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { openDatabase, type Db } from './database';
@@ -11,6 +11,7 @@ import { PlaylistStore } from './playlists';
 import { PodcastService } from './podcasts';
 import { handleProtocol, registerSchemePrivileges } from './protocol';
 import { SourceManager } from './sources';
+import { StreamStore } from './streams';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
 if (started) {
@@ -79,7 +80,16 @@ app.on('ready', () => {
     notifyLibraryChanged();
     void indexer.schedule();
   });
-  registerIpcHandlers({ library, sources, playlists: new PlaylistStore(db), podcasts: new PodcastService(db) });
+  // Requêtes réseau via la pile de Chromium (même User-Agent et proxy que le lecteur) : certains serveurs
+  // de radio refusent le client HTTP de Node.
+  const fetcher = (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init);
+  registerIpcHandlers({
+    library,
+    sources,
+    playlists: new PlaylistStore(db),
+    podcasts: new PodcastService(db, fetcher),
+    streams: new StreamStore(db, fetcher),
+  });
   handleProtocol(library);
   void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture
 

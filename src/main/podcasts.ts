@@ -1,6 +1,7 @@
 import type { Db } from './database';
 import { UserError } from './errors';
 import { parseFeed, type Feed } from './rss';
+import { describeNetworkError } from './streams';
 import type { Episode, Podcast } from '../shared/media';
 
 export type Fetcher = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
@@ -133,7 +134,7 @@ export class PodcastService {
       if (!response.ok) throw new Error(`the server answered ${response.status}`);
       body = await response.text();
     } catch (error) {
-      const reason = error instanceof Error && error.name === 'TimeoutError' ? 'the server did not answer in time' : describe(error);
+      const reason = error instanceof Error && error.name === 'TimeoutError' ? 'the server did not answer in time' : describeNetworkError(error);
       throw new UserError(`Could not load the feed: ${reason}.`);
     }
     try {
@@ -142,13 +143,4 @@ export class PodcastService {
       throw new UserError('This address does not point to a podcast RSS feed.');
     }
   }
-}
-
-function describe(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  // fetch d'undici cache la vraie raison (DNS, connexion refusée…) dans `cause`.
-  const cause = (error as Error & { cause?: { code?: string; message?: string } }).cause;
-  if (cause?.code === 'ENOTFOUND') return 'the server could not be found';
-  if (cause?.code === 'ECONNREFUSED') return 'the connection was refused';
-  return cause?.message ?? error.message;
 }

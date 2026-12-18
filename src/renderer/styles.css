@@ -1374,3 +1374,68 @@ li.queue-item:focus-visible {
     width: 120px;
   }
 }
+
+/* ---- Sources : partages réseau, flux ---- */
+
+.subsection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.subsection-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.subsection-header .subsection-title {
+  margin: 0;
+}
+
+.subsection-hint {
+  margin: 6px 0 12px;
+  color: var(--muted);
+}
+
+.section-header .toolbar {
+  margin-bottom: 0;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+
+.tag.error {
+  background: var(--danger);
+  color: #fff;
+}
+
+.source.has-error {
+  border-color: var(--danger);
+}
+
+.source-error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.source.stream .source-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.empty-row {
+  padding: 8px 4px;
+}
