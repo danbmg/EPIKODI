@@ -39,6 +39,20 @@ export interface MediaItem {
   lastPlayedAt: number | null;
 }
 
+export interface Playlist {
+  id: number;
+  name: string;
+  createdAt: number;
+  itemCount: number;
+  duration: number; // somme des durées connues, en secondes
+}
+
+// Un élément de playlist : `entryId` distingue deux fois le même média dans une playlist.
+export interface PlaylistEntry {
+  entryId: number;
+  item: MediaItem;
+}
+
 export interface ScanSummary {
   added: number;
   updated: number;

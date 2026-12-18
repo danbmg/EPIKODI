@@ -41,6 +41,21 @@ const MIGRATIONS: string[] = [
   // Position de lecture, pour reprendre une vidéo là où on l'a laissée.
   `ALTER TABLE media ADD COLUMN position REAL NOT NULL DEFAULT 0;
    ALTER TABLE media ADD COLUMN last_played_at INTEGER;`,
+
+  // Playlists : listes ordonnées de médias. Un média supprimé disparaît des playlists.
+  `CREATE TABLE playlists (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     created_at INTEGER NOT NULL
+   );
+   CREATE TABLE playlist_items (
+     id INTEGER PRIMARY KEY,
+     playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+     media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+     position INTEGER NOT NULL
+   );
+   CREATE INDEX playlist_items_order ON playlist_items(playlist_id, position);
+   CREATE INDEX playlist_items_media ON playlist_items(media_id);`,
 ];
 
 export function openDatabase(file: string): Db {

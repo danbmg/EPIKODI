@@ -1,4 +1,4 @@
-import type { MediaItem, MediaKind, Result, ScanSummary, Source } from './media';
+import type { MediaItem, MediaKind, Playlist, PlaylistEntry, Result, ScanSummary, Source } from './media';
 
 // Contrat entre la page et le process principal : tout ce que la page peut demander passe par ici.
 export interface EpikodiApi {
@@ -18,5 +18,16 @@ export interface EpikodiApi {
     savePosition(id: number, seconds: number): Promise<void>;
     // Appelé à chaque changement de la bibliothèque. Renvoie la fonction de désabonnement.
     onChanged(listener: () => void): () => void;
+  };
+  playlists: {
+    list(): Promise<Playlist[]>;
+    create(name: string): Promise<Result<Playlist>>;
+    rename(id: number, name: string): Promise<Result<Playlist>>;
+    remove(id: number): Promise<Result<void>>;
+    entries(id: number): Promise<Result<PlaylistEntry[]>>;
+    // Ajoute des médias à la fin ; renvoie le nombre ajouté.
+    add(id: number, mediaIds: number[]): Promise<Result<number>>;
+    removeEntry(id: number, entryId: number): Promise<void>;
+    moveEntry(id: number, entryId: number, to: number): Promise<void>;
   };
 }

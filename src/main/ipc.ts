@@ -2,12 +2,14 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import fs from 'node:fs/promises';
 import { UserError } from './errors';
 import type { MediaLibrary } from './library';
+import type { PlaylistStore } from './playlists';
 import type { SourceManager } from './sources';
 import type { MediaKind, Result } from '../shared/media';
 
 export interface Services {
   library: MediaLibrary;
   sources: SourceManager;
+  playlists: PlaylistStore;
 }
 
 // Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
@@ -32,6 +34,16 @@ function assertPosition(value: unknown): number {
   return value;
 }
 
+function assertIndex(value: unknown): number {
+  if (!Number.isInteger(value) || (value as number) < 0) throw new TypeError('Invalid index');
+  return value as number;
+}
+
+function assertIds(value: unknown): number[] {
+  if (!Array.isArray(value)) throw new TypeError('Invalid id list');
+  return value.map(assertId);
+}
+
 function assertKind(value: unknown): MediaKind {
   if (value !== 'video' && value !== 'audio') throw new TypeError('Invalid media kind');
   return value;
@@ -43,7 +55,7 @@ export function notifyLibraryChanged(): void {
 }
 
 // Déclare les handlers IPC appelés par le preload.
-export function registerIpcHandlers({ library, sources }: Services): void {
+export function registerIpcHandlers({ library, sources, playlists }: Services): void {
   ipcMain.handle('app:version', () => app.getVersion());
 
   ipcMain.handle('sources:list', () => library.listSources());
@@ -65,5 +77,20 @@ export function registerIpcHandlers({ library, sources }: Services): void {
   });
   ipcMain.handle('library:save-position', (_event, id: unknown, position: unknown) =>
     library.savePosition(assertId(id), assertPosition(position)),
+  );
+
+  ipcMain.handle('playlists:list', () => playlists.list());
+  ipcMain.handle('playlists:create', (_event, name: unknown) => toResult(() => playlists.create(name)));
+  ipcMain.handle('playlists:rename', (_event, id: unknown, name: unknown) => toResult(() => playlists.rename(assertId(id), name)));
+  ipcMain.handle('playlists:remove', (_event, id: unknown) => toResult(() => playlists.delete(assertId(id))));
+  ipcMain.handle('playlists:entries', (_event, id: unknown) => toResult(() => playlists.entries(assertId(id))));
+  ipcMain.handle('playlists:add', (_event, id: unknown, mediaIds: unknown) =>
+    toResult(() => playlists.add(assertId(id), assertIds(mediaIds))),
+  );
+  ipcMain.handle('playlists:remove-entry', (_event, id: unknown, entryId: unknown) =>
+    playlists.removeEntry(assertId(id), assertId(entryId)),
+  );
+  ipcMain.handle('playlists:move-entry', (_event, id: unknown, entryId: unknown, to: unknown) =>
+    playlists.moveEntry(assertId(id), assertId(entryId), assertIndex(to)),
   );
 }

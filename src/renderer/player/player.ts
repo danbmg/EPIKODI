@@ -3,18 +3,37 @@ import { icon } from '../ui/icons';
 import { askChoice } from '../ui/confirm';
 import { formatDuration } from '../library/format';
 import { describePlaybackError, describeUnsupportedVideo, resumePoint } from './playback';
-import type { MediaItem } from '../../shared/media';
+import { refreshPlayable, savePlayablePosition, type Playable } from './playable';
+import { PlayQueue, type QueueEntry, type RepeatMode } from './queue';
+
+export interface QueueState {
+  current: QueueEntry<Playable> | null;
+  upcoming: QueueEntry<Playable>[];
+  shuffle: boolean;
+  repeat: RepeatMode;
+}
 
 export interface Player {
-  // Joue `item` ; `queue` est la liste d'où il vient (pour suivant / précédent).
-  play(item: MediaItem, queue: MediaItem[]): Promise<void>;
-  currentId(): number | null;
+  // Joue `item` ; `list` (la liste d'où il vient) devient la file de lecture.
+  play(item: Playable, list: Playable[]): Promise<void>;
+  // Joue toute une liste à la suite (album, playlist…), depuis `start`, éventuellement mélangée.
+  playAll(list: Playable[], options?: { shuffle?: boolean; start?: number }): Promise<void>;
+  // Ajoute à la file, juste après l'élément en cours ou à la fin. Démarre si rien ne joue.
+  enqueue(items: Playable[], where: 'next' | 'end'): void;
+  jump(entryId: number): Promise<void>;
+  removeFromQueue(entryId: number): void;
+  clearQueue(): void;
+  queueState(): QueueState;
+  current(): Playable | null;
+  currentMediaId(): number | null;
   onChange(listener: () => void): () => void;
 }
 
 const SAVE_INTERVAL_MS = 5000;
 const SEEK_STEP = 10;
 const VOLUME_KEY = 'epikodi.volume';
+const MODES_KEY = 'epikodi.playModes';
+const REPEAT_MODES: RepeatMode[] = ['off', 'all', 'one'];
 
 // Lecteur unique de l'application : un seul élément <video> lit aussi l'audio.
 // La barre du bas le pilote ; la scène vidéo s'affiche par-dessus la zone de contenu.
@@ -29,6 +48,8 @@ export function createPlayer(): Player {
   const playButton = byId<HTMLButtonElement>('btn-play');
   const prevButton = byId<HTMLButtonElement>('btn-prev');
   const nextButton = byId<HTMLButtonElement>('btn-next');
+  const shuffleButton = byId<HTMLButtonElement>('btn-shuffle');
+  const repeatButton = byId<HTMLButtonElement>('btn-repeat');
   const muteButton = byId<HTMLButtonElement>('btn-mute');
   const fullscreenButton = byId<HTMLButtonElement>('btn-fullscreen');
   const seek = byId<HTMLInputElement>('seek');
@@ -36,26 +57,26 @@ export function createPlayer(): Player {
   const timeCurrent = byId('time-current');
   const timeTotal = byId('time-total');
 
-  let queue: MediaItem[] = [];
-  let index = -1;
-  let current: MediaItem | null = null;
+  const queue = new PlayQueue<Playable>();
+  let current: Playable | null = null;
+  // Enchaîner automatiquement les vidéos ? Oui pour une file construite exprès (playlist, "ajouter à la file").
+  let continuous = false;
   let startAt = 0;
   let failed = false;
   let seeking = false;
   let lastSave = 0;
   const listeners = new Set<() => void>();
 
-  // ---- Position de lecture (vidéos uniquement) ----
+  // ---- Position de lecture ----
 
   function savePosition(force = false): void {
-    if (!current || current.kind !== 'video' || failed || !media.currentSrc) return;
+    if (!current || !current.resumable || failed || !media.currentSrc) return;
     const now = Date.now();
     if (!force && now - lastSave < SAVE_INTERVAL_MS) return;
     lastSave = now;
     const duration = Number.isFinite(media.duration) ? media.duration : current.duration;
     // Presque fini ou à peine commencé : la prochaine lecture repartira du début.
-    const position = resumePoint(media.currentTime, duration) ?? 0;
-    void window.epikodi.library.savePosition(current.id, position);
+    savePlayablePosition(current, resumePoint(media.currentTime, duration) ?? 0);
   }
 
   // ---- Affichage ----
@@ -65,13 +86,19 @@ export function createPlayer(): Player {
     playButton.disabled = !loaded;
     seek.disabled = !loaded;
     prevButton.disabled = current === null;
-    nextButton.disabled = index < 0 || index >= queue.length - 1;
+    nextButton.disabled = !queue.hasNext();
     fullscreenButton.disabled = !(current?.kind === 'video' && !failed);
     const paused = media.paused || !loaded;
     playButton.replaceChildren(icon(paused ? 'play' : 'pause'));
     playButton.title = paused ? 'Play (Space)' : 'Pause (Space)';
     muteButton.replaceChildren(icon(media.muted || media.volume === 0 ? 'mute' : 'volume'));
     muteButton.title = media.muted ? 'Unmute (M)' : 'Mute (M)';
+    shuffleButton.setAttribute('aria-pressed', String(queue.shuffle));
+    shuffleButton.title = queue.shuffle ? 'Shuffle: on' : 'Shuffle: off';
+    repeatButton.setAttribute('aria-pressed', String(queue.repeat !== 'off'));
+    repeatButton.dataset.mode = queue.repeat;
+    repeatButton.replaceChildren(icon(queue.repeat === 'one' ? 'repeatOne' : 'repeat'));
+    repeatButton.title = { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' }[queue.repeat];
   }
 
   function updateTime(): void {
@@ -98,38 +125,40 @@ export function createPlayer(): Player {
   }
 
   function notify(): void {
+    updateButtons();
     listeners.forEach((listener) => listener());
+  }
+
+  function saveModes(): void {
+    localStorage.setItem(MODES_KEY, JSON.stringify({ shuffle: queue.shuffle, repeat: queue.repeat }));
   }
 
   // ---- Lecture ----
 
-  // Démarre l'élément `position` de `list`. La file n'est remplacée qu'une fois la lecture confirmée.
-  async function start(list: MediaItem[], position: number): Promise<void> {
-    const listed = list[position];
-    if (!listed) return;
+  // Charge `target` dans le lecteur. `commit` applique le changement de file une fois la lecture confirmée
+  // (l'utilisateur peut annuler la question "reprendre ?"). Renvoie false si annulé.
+  async function load(target: Playable, commit: () => void = () => {}): Promise<boolean> {
     savePosition(true);
-    // Version à jour (la position enregistrée a pu changer depuis l'affichage de la liste).
-    const item = (await window.epikodi.library.get(listed.id)) ?? listed;
+    const item = await refreshPlayable(target);
 
     let from = 0;
-    const point = item.kind === 'video' ? resumePoint(item.position, item.duration) : null;
+    const point = item.resumable ? resumePoint(item.position, item.duration) : null;
     if (point !== null) {
       const choice = await askChoice(`“${item.title}” was stopped at ${formatDuration(point)}.`, [
         { label: 'Start over', value: 'restart' },
         { label: `Resume from ${formatDuration(point)}`, value: 'resume', style: 'primary' },
       ]);
-      if (choice === null) return;
+      if (choice === null) return false;
       if (choice === 'resume') from = point;
     }
 
-    queue = list;
-    index = position;
+    commit();
     current = item;
     startAt = from;
     failed = false;
     lastSave = Date.now();
     title.textContent = item.title;
-    subtitle.textContent = item.kind === 'audio' ? [item.artist, item.album].filter(Boolean).join(' · ') : 'Video';
+    subtitle.textContent = item.subtitle;
     subtitle.classList.remove('error-text');
     stageTitle.textContent = item.title;
     stageError.hidden = true;
@@ -137,13 +166,28 @@ export function createPlayer(): Player {
     showStage(item.kind === 'video');
     if (item.kind !== 'video' && document.fullscreenElement) void document.exitFullscreen();
 
-    // `v` force le rechargement si le fichier a changé depuis la dernière lecture.
-    media.src = `epikodi://media/${item.id}?v=${item.mtime}`;
+    media.src = item.src;
     media.play().catch(() => {
       // Échec signalé par l'événement `error`, ou lecture interrompue par un changement de fichier.
     });
-    updateButtons();
     updateTime();
+    notify();
+    return true;
+  }
+
+  // Avance dans la file ; revient à l'entrée précédente si l'utilisateur annule.
+  async function move(step: () => Playable | null): Promise<void> {
+    const before = queue.currentEntry();
+    const target = step();
+    if (!target) return;
+    const entry = queue.currentEntry();
+    if (entry === before && current) {
+      // Répétition d'un seul élément : on repart du début sans recharger.
+      media.currentTime = 0;
+      void media.play().catch(() => {});
+      return;
+    }
+    if (!(await load(target)) && before) queue.jump(before.id);
     notify();
   }
 
@@ -160,12 +204,12 @@ export function createPlayer(): Player {
 
   function previous(): void {
     // Comme sur la plupart des lecteurs : revient au début si on est déjà loin dans le média.
-    if (media.currentTime > 3 || index <= 0) media.currentTime = 0;
-    else void start(queue, index - 1);
+    if (media.currentTime > 3 || !queue.hasPrevious()) media.currentTime = 0;
+    else void move(() => queue.previous());
   }
 
   function next(): void {
-    if (index < queue.length - 1) void start(queue, index + 1);
+    void move(() => queue.next());
   }
 
   async function toggleFullscreen(): Promise<void> {
@@ -180,8 +224,9 @@ export function createPlayer(): Player {
   // ---- Événements du média ----
 
   media.addEventListener('loadedmetadata', () => {
-    if (current?.kind === 'video' && current.videoCodec && media.videoWidth === 0) {
-      showError(describeUnsupportedVideo(current));
+    const item = current?.media;
+    if (current?.kind === 'video' && item?.videoCodec && media.videoWidth === 0) {
+      showError(describeUnsupportedVideo(item));
       return;
     }
     if (startAt > 0) media.currentTime = startAt;
@@ -190,11 +235,15 @@ export function createPlayer(): Player {
   });
   media.addEventListener('error', async () => {
     if (!current || !media.error) return;
-    const item = current;
+    const playing = current;
     const code = media.error.code;
+    if (!playing.media) {
+      showError(`“${playing.title}” could not be played (${media.error.message || 'unreachable or unsupported'}).`);
+      return;
+    }
     // Un fichier disparu donne la même erreur qu'un format inconnu : on vérifie pour afficher le bon message.
-    const missing = !(await window.epikodi.library.exists(item.id));
-    if (current === item) showError(describePlaybackError(item, code, missing));
+    const missing = !(await window.epikodi.library.exists(playing.media.id));
+    if (current === playing) showError(describePlaybackError(playing.media, code, missing));
   });
   media.addEventListener('timeupdate', () => {
     updateTime();
@@ -209,7 +258,8 @@ export function createPlayer(): Player {
   media.addEventListener('ended', () => {
     savePosition(true);
     updateButtons();
-    if (current?.kind === 'audio') next(); // la musique enchaîne sur le morceau suivant
+    // La musique enchaîne toujours ; les vidéos seulement dans une file construite exprès.
+    if (current?.kind === 'audio' || continuous || queue.repeat === 'one') void move(() => queue.next(true));
   });
   media.addEventListener('volumechange', () => {
     updateButtons();
@@ -224,6 +274,16 @@ export function createPlayer(): Player {
   playButton.addEventListener('click', toggle);
   prevButton.addEventListener('click', previous);
   nextButton.addEventListener('click', next);
+  shuffleButton.addEventListener('click', () => {
+    queue.setShuffle(!queue.shuffle);
+    saveModes();
+    notify();
+  });
+  repeatButton.addEventListener('click', () => {
+    queue.repeat = REPEAT_MODES[(REPEAT_MODES.indexOf(queue.repeat) + 1) % REPEAT_MODES.length];
+    saveModes();
+    notify();
+  });
   fullscreenButton.addEventListener('click', () => void toggleFullscreen());
   muteButton.addEventListener('click', () => {
     if (media.muted || media.volume === 0) {
@@ -265,7 +325,7 @@ export function createPlayer(): Player {
   document.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
     if (!current || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (target.closest('input, select, textarea, dialog')) return;
+    if (target.closest('input, select, textarea, dialog, .menu')) return;
     if (event.key === ' ' && target.closest('button')) return; // laisse le bouton gérer l'espace
     const actions: Record<string, () => void> = {
       ' ': toggle,
@@ -288,15 +348,20 @@ export function createPlayer(): Player {
 
   window.addEventListener('beforeunload', () => savePosition(true));
 
-  // Volume de la session précédente.
+  // Volume et modes de lecture de la session précédente.
   try {
     const saved = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? 'null') as { volume: number; muted: boolean } | null;
     if (saved) {
       media.volume = Math.min(Math.max(saved.volume, 0), 1);
       media.muted = saved.muted;
     }
+    const modes = JSON.parse(localStorage.getItem(MODES_KEY) ?? 'null') as { shuffle: boolean; repeat: RepeatMode } | null;
+    if (modes) {
+      queue.shuffle = modes.shuffle === true;
+      if (REPEAT_MODES.includes(modes.repeat)) queue.repeat = modes.repeat;
+    }
   } catch {
-    // Valeur illisible : volume par défaut.
+    // Valeur illisible : réglages par défaut.
   }
   volume.value = String(media.muted ? 0 : media.volume);
   updateButtons();
@@ -304,10 +369,46 @@ export function createPlayer(): Player {
 
   return {
     async play(item, list) {
-      const position = list.findIndex((candidate) => candidate.id === item.id);
-      await (position >= 0 ? start([...list], position) : start([item], 0));
+      const items = list.some((candidate) => candidate.key === item.key) ? [...list] : [item];
+      const start = items.findIndex((candidate) => candidate.key === item.key);
+      await load(item, () => {
+        queue.replace(items, start);
+        continuous = false;
+      });
     },
-    currentId: () => current?.id ?? null,
+    async playAll(list, options = {}) {
+      if (list.length === 0) return;
+      if (options.shuffle !== undefined) queue.shuffle = options.shuffle;
+      const start = options.start ?? (queue.shuffle ? Math.floor(Math.random() * list.length) : 0);
+      saveModes();
+      await load(list[start], () => {
+        queue.replace([...list], start);
+        continuous = true;
+      });
+    },
+    enqueue(items, where) {
+      if (items.length === 0) return;
+      const wasEmpty = queue.current() === null;
+      if (where === 'next') queue.playNext(items);
+      else queue.append(items);
+      continuous = true;
+      if (wasEmpty && queue.current()) void load(queue.current() as Playable);
+      notify();
+    },
+    async jump(entryId) {
+      await move(() => queue.jump(entryId));
+    },
+    removeFromQueue(entryId) {
+      queue.remove(entryId);
+      notify();
+    },
+    clearQueue() {
+      queue.clearUpcoming();
+      notify();
+    },
+    queueState: () => ({ current: queue.currentEntry(), upcoming: queue.upcoming(), shuffle: queue.shuffle, repeat: queue.repeat }),
+    current: () => current,
+    currentMediaId: () => current?.media?.id ?? null,
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

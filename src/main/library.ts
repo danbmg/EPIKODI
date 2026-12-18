@@ -9,11 +9,17 @@ const SOURCE_COLUMNS = `
   COALESCE(SUM(m.kind = 'video'), 0) AS videoCount,
   COALESCE(SUM(m.kind = 'audio'), 0) AS audioCount`;
 
-const MEDIA_COLUMNS = `
-  id, source_id AS sourceId, path, kind, title, size, mtime, added_at AS addedAt,
-  duration, artist, album, video_codec AS videoCodec, audio_codec AS audioCodec, width, height,
-  thumbnail, metadata_status AS metadataStatus, metadata_error AS metadataError,
-  position, last_played_at AS lastPlayedAt`;
+// Colonnes d'un média, préfixées par la table (utile dans les jointures).
+export function mediaColumns(table = 'media'): string {
+  return `
+  ${table}.id, ${table}.source_id AS sourceId, ${table}.path, ${table}.kind, ${table}.title, ${table}.size,
+  ${table}.mtime, ${table}.added_at AS addedAt, ${table}.duration, ${table}.artist, ${table}.album,
+  ${table}.video_codec AS videoCodec, ${table}.audio_codec AS audioCodec, ${table}.width, ${table}.height,
+  ${table}.thumbnail, ${table}.metadata_status AS metadataStatus, ${table}.metadata_error AS metadataError,
+  ${table}.position, ${table}.last_played_at AS lastPlayedAt`;
+}
+
+const MEDIA_COLUMNS = mediaColumns();
 
 // Titre par défaut d'un média : le nom du fichier sans extension.
 export function titleFromPath(filePath: string): string {
