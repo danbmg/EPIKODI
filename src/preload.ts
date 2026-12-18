@@ -21,6 +21,16 @@ const api: EpikodiApi = {
       return () => ipcRenderer.removeListener('library:changed', handler);
     },
   },
+  playlists: {
+    list: () => ipcRenderer.invoke('playlists:list'),
+    create: (name) => ipcRenderer.invoke('playlists:create', name),
+    rename: (id, name) => ipcRenderer.invoke('playlists:rename', id, name),
+    remove: (id) => ipcRenderer.invoke('playlists:remove', id),
+    entries: (id) => ipcRenderer.invoke('playlists:entries', id),
+    add: (id, mediaIds) => ipcRenderer.invoke('playlists:add', id, mediaIds),
+    removeEntry: (id, entryId) => ipcRenderer.invoke('playlists:remove-entry', id, entryId),
+    moveEntry: (id, entryId, to) => ipcRenderer.invoke('playlists:move-entry', id, entryId, to),
+  },
 };
 
 contextBridge.exposeInMainWorld('epikodi', api);

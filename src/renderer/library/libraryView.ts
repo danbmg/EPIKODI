@@ -2,6 +2,8 @@ import { el } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { plural } from './format';
 import { applyQuery, DEFAULT_QUERY, type LibraryQuery, type SortKey } from './query';
+import { fromMedia } from '../player/playable';
+import type { Player } from '../player/player';
 import type { SectionContext } from '../sections/section';
 import type { MediaItem, MediaKind } from '../../shared/media';
 
@@ -10,7 +12,7 @@ export interface LibraryViewOptions {
   title: string;
   noun: string; // "video", "song"… pour les compteurs et messages
   // Dessine les éléments filtrés et triés. `play` lance un élément avec la liste affichée comme file.
-  renderItems(items: MediaItem[], play: (item: MediaItem) => void): HTMLElement;
+  renderItems(items: MediaItem[], play: (item: MediaItem) => void, player: Player): HTMLElement;
 }
 
 // La recherche et le tri de chaque section sont conservés quand on change de section.
@@ -73,10 +75,10 @@ export function renderLibraryView(container: HTMLElement, context: SectionContex
       return;
     }
     const visible = applyQuery(items, query);
-    const play = (item: MediaItem) => void context.player.play(item, visible);
+    const play = (item: MediaItem) => void context.player.play(fromMedia(item), visible.map(fromMedia));
     results.replaceChildren(
       visible.length > 0
-        ? options.renderItems(visible, play)
+        ? options.renderItems(visible, play, context.player)
         : el('p', { class: 'empty-state' }, `No ${options.noun} matches “${query.search.trim()}”.`),
     );
     markPlaying();
@@ -84,7 +86,7 @@ export function renderLibraryView(container: HTMLElement, context: SectionContex
 
   // Met en évidence l'élément en cours de lecture.
   function markPlaying(): void {
-    const playing = String(context.player.currentId());
+    const playing = String(context.player.currentMediaId());
     results.querySelectorAll<HTMLElement>('[data-id]').forEach((node) => {
       node.classList.toggle('is-playing', node.dataset.id === playing);
     });

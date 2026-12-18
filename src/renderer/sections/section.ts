@@ -1,7 +1,7 @@
 import type { IconName } from '../ui/icons';
 import type { Player } from '../player/player';
 
-export type SectionId = 'videos' | 'music' | 'podcasts' | 'sources' | 'settings';
+export type SectionId = 'videos' | 'music' | 'playlists' | 'podcasts' | 'sources' | 'settings';
 
 // Ce que l'application met à disposition des sections.
 export interface SectionContext {

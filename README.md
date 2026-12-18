@@ -37,6 +37,12 @@ npm start
    track automatically. **Library** (top-left of the video) goes back to the library while it keeps
    playing; click the title in the player bar to show the video again.
 6. The position in a video is saved: opening it again offers to resume where you stopped.
+7. **Play queue**: the "…" button (or a right-click) on a video or a song offers **Play next**,
+   **Add to queue** and **Add to playlist…**. The queue button of the player bar opens the queue: jump to
+   an item, remove it or clear the queue. **Shuffle** and **Repeat** (off / all / one) sit next to the
+   play button and are remembered.
+8. **Playlists**: create, rename and delete playlists in the **Playlists** section, play them in order or
+   shuffled, reorder or remove their items. They are saved in the database.
 
 Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
 `M` mute.
@@ -74,6 +80,7 @@ src/
     library.ts    Queries on sources and media
     scanner.ts    Recursive folder scan
     sources.ts    Add / remove / rescan a source
+    playlists.ts  Playlists and their items
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
     protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id
@@ -83,7 +90,7 @@ src/
   renderer/   User interface (TypeScript, no framework)
     sections/     One module per sidebar section
     library/      Search / sort logic and the shared library view
-    player/       Media player (single <video> element) and playback helpers
+    player/       Media player (single <video> element), play queue and queue panel
     ui/           DOM helpers, icons, navigation, dialogs
   shared/     Types shared by main and renderer
 tests/

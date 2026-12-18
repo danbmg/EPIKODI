@@ -105,7 +105,8 @@ describe('media player', () => {
     const { page } = launched;
     await page.click('#btn-fullscreen');
     await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-    expect(await page.evaluate(() => document.body.classList.contains('is-fullscreen'))).toBe(true);
+    // La classe est posée par l'événement `fullscreenchange`, un peu après `fullscreenElement`.
+    await expect.poll(() => page.evaluate(() => document.body.classList.contains('is-fullscreen'))).toBe(true);
     expect(await page.locator('.sidebar').isVisible()).toBe(false);
     await page.click('#btn-fullscreen');
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);

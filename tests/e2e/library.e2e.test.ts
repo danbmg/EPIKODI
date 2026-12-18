@@ -84,7 +84,7 @@ describe('browse and search the library', () => {
     await page.click('.nav-item[title="Music"]');
     await expect.poll(trackTitles).toEqual(['Alpha Song', 'Zebra Song']);
     const rows = await page.locator('.track').evaluateAll((trs) =>
-      trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent)),
+      trs.map((tr) => [...tr.querySelectorAll('td:not(.track-actions)')].map((td) => td.textContent)),
     );
     expect(rows).toEqual([
       ['Alpha Song', '—', '—', '0:03'],

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchApp, type LaunchedApp } from './launch';
 
-const SECTIONS = ['Videos', 'Music', 'Podcasts', 'Sources', 'Settings'];
+const SECTIONS = ['Videos', 'Music', 'Playlists', 'Podcasts', 'Sources', 'Settings'];
 
 describe('main window layout', () => {
   let launched: LaunchedApp;
@@ -22,7 +22,7 @@ describe('main window layout', () => {
     await expect.poll(() => launched.page.evaluate(() => window.innerWidth)).toBe(width);
   }
 
-  it('lists the five sections in the sidebar', async () => {
+  it('lists the sections in the sidebar', async () => {
     const labels = await launched.page.locator('.nav-item').evaluateAll((items) =>
       items.map((item) => item.getAttribute('title')),
     );
