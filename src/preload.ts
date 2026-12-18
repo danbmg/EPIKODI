@@ -37,6 +37,10 @@ const api: EpikodiApi = {
       return () => ipcRenderer.removeListener('plugins:changed', handler);
     },
   },
+  themes: {
+    list: () => ipcRenderer.invoke('themes:list'),
+    openFolder: () => ipcRenderer.invoke('themes:open-folder'),
+  },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     update: (changes) => ipcRenderer.invoke('settings:update', changes),

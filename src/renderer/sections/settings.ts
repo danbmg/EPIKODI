@@ -1,11 +1,79 @@
 import { el, replace } from '../ui/dom';
 import { icon } from '../ui/icons';
-import type { PluginInfo } from '../../shared/media';
+import { applyTheme } from '../ui/theme';
+import type { PluginInfo, Theme } from '../../shared/media';
 import type { Section } from './section';
 
 // Carte de réglages : titre, explication, contenu.
 export function settingsCard(id: string, title: string, description: string, ...content: (Node | null)[]): HTMLElement {
   return el('section', { class: 'settings-card', id }, el('h2', {}, title), el('p', { class: 'settings-description' }, description), ...content);
+}
+
+// Aperçu miniature d'un thème, dessiné avec ses propres variables.
+function themePreview(theme: Theme): HTMLElement {
+  const preview = el(
+    'div',
+    { class: 'theme-preview', 'aria-hidden': 'true' },
+    el('div', { class: 'theme-preview-sidebar' }, el('span', { class: 'theme-preview-dot' })),
+    el(
+      'div',
+      { class: 'theme-preview-main' },
+      el('span', { class: 'theme-preview-line' }),
+      el('span', { class: 'theme-preview-line short' }),
+      el('span', { class: 'theme-preview-card' }, el('span', { class: 'theme-preview-button' })),
+    ),
+  );
+  for (const [name, value] of Object.entries(theme.variables)) preview.style.setProperty(name, value);
+  return preview;
+}
+
+function appearanceCard(): HTMLElement {
+  const list = el('div', { class: 'theme-list', id: 'theme-list', role: 'radiogroup', 'aria-label': 'Theme' });
+  const status = el('p', { class: 'status', role: 'status', id: 'theme-status' });
+  const openFolder = el('button', { type: 'button', class: 'button', id: 'open-themes-folder' }, icon('folder'), 'Open themes folder');
+  openFolder.addEventListener('click', () => void window.epikodi.themes.openFolder());
+
+  async function refresh(): Promise<void> {
+    const [themes, settings] = await Promise.all([window.epikodi.themes.list(), window.epikodi.settings.get()]);
+    const options = themes.map((theme) => {
+      const selected = theme.id === settings.theme;
+      const option = el(
+        'button',
+        {
+          type: 'button',
+          class: 'theme-option',
+          role: 'radio',
+          'aria-checked': String(selected),
+          'data-theme-id': theme.id,
+          title: theme.error ?? theme.name,
+        },
+        themePreview(theme),
+        el('span', { class: 'theme-name' }, theme.name, theme.builtIn ? null : el('span', { class: 'tag' }, 'Custom')),
+        theme.error ? el('span', { class: 'theme-error' }, theme.error) : null,
+      );
+      option.disabled = theme.error !== null;
+      option.addEventListener('click', async () => {
+        const result = await window.epikodi.settings.update({ theme: theme.id });
+        status.classList.toggle('error', !result.ok);
+        status.textContent = result.ok ? '' : result.error;
+        if (!result.ok) return;
+        applyTheme(theme);
+        for (const other of list.querySelectorAll('.theme-option')) other.setAttribute('aria-checked', String(other === option));
+      });
+      return option;
+    });
+    replace(list, ...options);
+  }
+  void refresh();
+
+  return settingsCard(
+    'settings-appearance',
+    'Appearance',
+    'Choose the colors of EpiKodi. A theme is a CSS file of color variables: copy one of the built-in themes into the themes folder, change its colors, then come back here to pick it.',
+    list,
+    status,
+    el('div', { class: 'settings-row' }, openFolder),
+  );
 }
 
 function tmdbCard(): HTMLElement {
@@ -117,7 +185,7 @@ function aboutCard(): HTMLElement {
 }
 
 // Cartes affichées dans Settings, dans l'ordre. `onLeave` enregistre un nettoyage à faire en quittant la page.
-export const settingsCards: ((onLeave: (cleanup: () => void) => void) => HTMLElement)[] = [tmdbCard, pluginsCard, aboutCard];
+export const settingsCards: ((onLeave: (cleanup: () => void) => void) => HTMLElement)[] = [appearanceCard, tmdbCard, pluginsCard, aboutCard];
 
 export const settingsSection: Section = {
   id: 'settings',

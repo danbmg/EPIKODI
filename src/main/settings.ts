@@ -5,6 +5,7 @@ import type { Settings } from '../shared/media';
 const DEFAULTS: Settings = {
   tmdbApiKey: '',
   disabledPlugins: [],
+  theme: 'dark',
 };
 
 type Validators = { [K in keyof Settings]: (value: unknown) => Settings[K] };
@@ -21,6 +22,10 @@ const VALIDATORS: Validators = {
       throw new UserError('The list of disabled plugins is invalid.');
     }
     return [...new Set(value as string[])];
+  },
+  theme: (value) => {
+    if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9-]{0,49}$/.test(value)) throw new UserError('Unknown theme.');
+    return value;
   },
 };
 

@@ -9,6 +9,7 @@ import type { StreamStore } from './streams';
 import type { SettingsStore } from './settings';
 import type { MovieInfoService } from './tmdb';
 import type { PluginManager } from './plugins';
+import type { ThemeStore } from './themes';
 import type { MediaKind, Result } from '../shared/media';
 
 export interface Services {
@@ -23,6 +24,8 @@ export interface Services {
   // Attendu avant de lister les plugins : la sidebar s'affiche d'emblée avec leurs sections.
   pluginsReady: Promise<void>;
   userPluginsDir: string;
+  themes: ThemeStore;
+  userThemesDir: string;
 }
 
 // Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
@@ -122,6 +125,12 @@ export function registerIpcHandlers(services: Services): void {
   ipcMain.handle('plugins:open-folder', async () => {
     await fs.mkdir(services.userPluginsDir, { recursive: true });
     await shell.openPath(services.userPluginsDir);
+  });
+
+  ipcMain.handle('themes:list', () => services.themes.list());
+  ipcMain.handle('themes:open-folder', async () => {
+    await fs.mkdir(services.userThemesDir, { recursive: true });
+    await shell.openPath(services.userThemesDir);
   });
 
   ipcMain.handle('playlists:list', () => playlists.list());

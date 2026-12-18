@@ -2,6 +2,7 @@ import './styles.css';
 import { byId } from './ui/dom';
 import { hydrateIcons } from './ui/icons';
 import { createNavigation } from './ui/navigation';
+import { applySavedTheme } from './ui/theme';
 import { createPlayer } from './player/player';
 import { createQueuePanel } from './player/queuePanel';
 import { pluginSection } from './plugins/pluginSection';
@@ -19,6 +20,7 @@ function withPlugins(plugins: PluginInfo[]): Section[] {
 // Point d'entrée de la page : construit la mise en page et affiche la première section.
 async function init(): Promise<void> {
   hydrateIcons();
+  await applySavedTheme();
   const player = createPlayer();
   createQueuePanel(player);
   const navigation = createNavigation(byId('nav'), byId('content'), withPlugins(await window.epikodi.plugins.list()), player);

@@ -13,6 +13,7 @@ import type {
   Settings,
   Source,
   Stream,
+  Theme,
 } from './media';
 
 // Contrat entre la page et le process principal : tout ce que la page peut demander passe par ici.
@@ -49,6 +50,11 @@ export interface EpikodiApi {
     setEnabled(id: string, enabled: boolean): Promise<Result<PluginInfo[]>>;
     openFolder(): Promise<void>;
     onChanged(listener: () => void): () => void;
+  };
+  themes: {
+    // Relit les fichiers à chaque appel : un thème ajouté apparaît sans redémarrer.
+    list(): Promise<Theme[]>;
+    openFolder(): Promise<void>;
   };
   settings: {
     get(): Promise<Settings>;

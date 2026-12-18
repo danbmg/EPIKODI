@@ -61,6 +61,8 @@ npm start
     with **SomaFM Radio**, which adds a **Radio** section with the SomaFM internet radios. Plugins are
     listed in **Settings**, where each one can be turned off and on; a plugin that crashes is turned off
     with its error, and the rest of the app keeps working. See [Plugins](#plugins) to write one.
+13. **Themes**: **Settings → Appearance** switches between the **Dark** and **Light** themes, and any
+    theme added to the themes folder. The theme changes at once and is remembered. See [Themes](#themes).
 
 Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
 `M` mute.
@@ -103,8 +105,9 @@ src/
     podcasts.ts   Podcast subscriptions and episodes
     streams.ts    Streams opened by URL (HTTP, HLS, web radios)
     tmdb.ts       Movie information from TheMovieDB (file name parsing, lookup, cache)
-    settings.ts   User settings (TheMovieDB API key, disabled plugins)
+    settings.ts   User settings (TheMovieDB API key, disabled plugins, theme)
     plugins.ts    Plugin loading (manifest, activate, timeouts) and crash isolation
+    themes.ts     Theme files: reading and keeping only CSS variables
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
     protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id
@@ -119,6 +122,7 @@ src/
     ui/           DOM helpers, icons, navigation, dialogs
   shared/     Types shared by main and renderer
 plugins/      Plugins shipped with the app (SomaFM Radio)
+themes/       Themes shipped with the app (Dark, Light)
 tests/
   unit/       Unit tests (Vitest)
   fixtures/   Sample media generated with ffmpeg for the tests
@@ -186,6 +190,36 @@ stays on. Turning a plugin off and on again reloads its code.
 
 Plugins run in the main process with the same rights as the app: only install plugins you trust.
 The example in [plugins/somafm-radio](plugins/somafm-radio/index.js) is a good starting point.
+
+## Themes
+
+A theme is a `.css` file of CSS variables. The built-in ones are in [themes/](themes/); custom themes
+go in the user's themes folder (**Settings → Appearance → Open themes folder**, i.e. `<user data>/themes`).
+The file name is the theme id (`ocean-blue.css`), and an optional `/* name: Ocean Blue */` comment gives
+its display name. New files show up the next time Settings is opened, without restarting.
+
+```css
+/* name: Ocean Blue */
+:root {
+  color-scheme: dark;     /* light or dark: native controls and scrollbars */
+  --bg: #001f3f;          /* window background */
+  --surface: #06294d;     /* cards, sidebar, player bar */
+  --surface-2: #0b345e;   /* inputs, buttons */
+  --surface-3: #12406f;   /* hovered buttons */
+  --border: #1d4b7a;
+  --text: #e6f1ff;
+  --muted: #8fb0d3;       /* secondary text */
+  --accent: #39cccc;      /* primary buttons, selection, progress */
+  --accent-strong: #5fe0e0;
+  --on-accent: #001f3f;   /* text on accent-colored buttons */
+  --rating: #ffd166;
+  --danger: #ff6b6b;
+}
+```
+
+Only `--variable: value` declarations and `color-scheme` are read; everything else (selectors, `url()`,
+`@import`…) is ignored, so a theme can change colors but cannot run code or load files. Variables a
+theme leaves out keep their dark default.
 
 ## Security
 
