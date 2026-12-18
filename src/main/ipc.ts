@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import fs from 'node:fs/promises';
 import { UserError } from './errors';
 import type { MediaLibrary } from './library';
@@ -8,6 +8,7 @@ import { cleanTypedPath, type SourceManager } from './sources';
 import type { StreamStore } from './streams';
 import type { SettingsStore } from './settings';
 import type { MovieInfoService } from './tmdb';
+import type { PluginManager } from './plugins';
 import type { MediaKind, Result } from '../shared/media';
 
 export interface Services {
@@ -18,6 +19,10 @@ export interface Services {
   streams: StreamStore;
   settings: SettingsStore;
   movies: MovieInfoService;
+  plugins: PluginManager;
+  // Attendu avant de lister les plugins : la sidebar s'affiche d'emblée avec leurs sections.
+  pluginsReady: Promise<void>;
+  userPluginsDir: string;
 }
 
 // Transforme une exception en résultat lisible par la page (les erreurs inattendues sont journalisées).
@@ -62,8 +67,14 @@ export function notifyLibraryChanged(): void {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send('library:changed');
 }
 
+// Prévient toutes les fenêtres que la liste des plugins (ou leurs sections) a changé.
+export function notifyPluginsChanged(): void {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send('plugins:changed');
+}
+
 // Déclare les handlers IPC appelés par le preload.
-export function registerIpcHandlers({ library, sources, playlists, podcasts, streams, settings, movies }: Services): void {
+export function registerIpcHandlers(services: Services): void {
+  const { library, sources, playlists, podcasts, streams, settings, movies, plugins } = services;
   ipcMain.handle('app:version', () => app.getVersion());
 
   ipcMain.handle('sources:list', () => library.listSources());
@@ -94,6 +105,24 @@ export function registerIpcHandlers({ library, sources, playlists, podcasts, str
   );
   ipcMain.handle('settings:get', () => settings.all());
   ipcMain.handle('settings:update', (_event, changes: unknown) => toResult(() => settings.update(changes)));
+
+  ipcMain.handle('plugins:list', async () => {
+    await services.pluginsReady;
+    return plugins.list();
+  });
+  ipcMain.handle('plugins:items', (_event, key: unknown) => {
+    if (typeof key !== 'string') throw new TypeError('Invalid plugin section');
+    return toResult(() => plugins.items(key));
+  });
+  ipcMain.handle('plugins:set-enabled', (_event, id: unknown, enabled: unknown) => {
+    if (typeof id !== 'string') throw new TypeError('Invalid plugin id');
+    return toResult(() => plugins.setEnabled(id, enabled === true));
+  });
+  // Ouvre (en le créant au besoin) le dossier où l'utilisateur dépose ses plugins.
+  ipcMain.handle('plugins:open-folder', async () => {
+    await fs.mkdir(services.userPluginsDir, { recursive: true });
+    await shell.openPath(services.userPluginsDir);
+  });
 
   ipcMain.handle('playlists:list', () => playlists.list());
   ipcMain.handle('playlists:create', (_event, name: unknown) => toResult(() => playlists.create(name)));

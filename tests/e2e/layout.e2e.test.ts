@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchApp, type LaunchedApp } from './launch';
 
-const SECTIONS = ['Videos', 'Music', 'Playlists', 'Podcasts', 'Sources', 'Settings'];
+// "Radio" vient du plugin SomaFM livré avec l'app.
+const SECTIONS = ['Videos', 'Music', 'Playlists', 'Podcasts', 'Radio', 'Sources', 'Settings'];
 
 describe('main window layout', () => {
   let launched: LaunchedApp;

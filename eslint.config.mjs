@@ -14,6 +14,11 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
+    // Plugins : modules CommonJS chargés par le process principal.
+    files: ['plugins/**/*.js'],
+    languageOptions: { globals: globals.node, sourceType: 'commonjs' },
+  },
+  {
     // Le renderer tourne dans le navigateur (DOM).
     files: ['src/renderer/**/*.ts'],
     languageOptions: { globals: globals.browser },

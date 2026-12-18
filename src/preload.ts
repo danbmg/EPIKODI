@@ -26,6 +26,17 @@ const api: EpikodiApi = {
     cached: (mediaId) => ipcRenderer.invoke('movies:cached', mediaId),
     lookup: (mediaId, query) => ipcRenderer.invoke('movies:lookup', mediaId, query),
   },
+  plugins: {
+    list: () => ipcRenderer.invoke('plugins:list'),
+    items: (key) => ipcRenderer.invoke('plugins:items', key),
+    setEnabled: (id, enabled) => ipcRenderer.invoke('plugins:set-enabled', id, enabled),
+    openFolder: () => ipcRenderer.invoke('plugins:open-folder'),
+    onChanged: (listener) => {
+      const handler = (): void => listener();
+      ipcRenderer.on('plugins:changed', handler);
+      return () => ipcRenderer.removeListener('plugins:changed', handler);
+    },
+  },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     update: (changes) => ipcRenderer.invoke('settings:update', changes),

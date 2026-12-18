@@ -57,6 +57,10 @@ npm start
     the account settings), the page shows the poster, synopsis, year, rating, runtime and genres. The
     movie is searched by its file name (`The.Matrix.1999.1080p.mkv` → "The Matrix", 1999); **Wrong movie?**
     searches with another title. Results are kept in the database, so a movie is looked up only once.
+12. **Plugins**: plugins add sections to the sidebar and sources to the **Sources** page. EpiKodi ships
+    with **SomaFM Radio**, which adds a **Radio** section with the SomaFM internet radios. Plugins are
+    listed in **Settings**, where each one can be turned off and on; a plugin that crashes is turned off
+    with its error, and the rest of the app keeps working. See [Plugins](#plugins) to write one.
 
 Keyboard shortcuts while something is playing: `Space` play/pause, `←` / `→` seek 10 s, `F` fullscreen,
 `M` mute.
@@ -99,7 +103,8 @@ src/
     podcasts.ts   Podcast subscriptions and episodes
     streams.ts    Streams opened by URL (HTTP, HLS, web radios)
     tmdb.ts       Movie information from TheMovieDB (file name parsing, lookup, cache)
-    settings.ts   User settings (TheMovieDB API key…)
+    settings.ts   User settings (TheMovieDB API key, disabled plugins)
+    plugins.ts    Plugin loading (manifest, activate, timeouts) and crash isolation
     metadata.ts   ffprobe output parsing, ffmpeg thumbnails
     indexer.ts    Background metadata + thumbnail extraction
     protocol.ts   `epikodi://` protocol: streams media and thumbnails to the page by id
@@ -110,13 +115,77 @@ src/
     sections/     One module per sidebar section
     library/      Search / sort logic and the shared library view
     player/       Media player (single <video> element), play queue and queue panel
+    plugins/      Sections and source lists added by plugins
     ui/           DOM helpers, icons, navigation, dialogs
   shared/     Types shared by main and renderer
+plugins/      Plugins shipped with the app (SomaFM Radio)
 tests/
   unit/       Unit tests (Vitest)
   fixtures/   Sample media generated with ffmpeg for the tests
   e2e/        End-to-end tests driving the real app with Playwright
 ```
+
+## Plugins
+
+A plugin is a folder with a `manifest.json` and a CommonJS file. EpiKodi loads the plugins shipped
+with the app (`plugins/` in this repository) and the ones in the user's plugins folder
+(**Settings → Plugins → Open plugins folder**, i.e. `<user data>/plugins`). Restart the app after
+adding a plugin.
+
+```
+my-plugin/
+  manifest.json
+  index.js
+```
+
+```json
+{
+  "id": "my-plugin",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "description": "What it adds, shown in Settings.",
+  "main": "index.js",
+  "apiVersion": 1
+}
+```
+
+`id` is made of lowercase letters, digits and dashes. `main` defaults to `index.js` and must stay inside
+the folder. The main file exports `activate(api)`, and optionally `deactivate()` (called when the plugin
+is turned off):
+
+```js
+exports.activate = (api) => {
+  api.registerSection({
+    id: 'stations',          // unique within the plugin
+    title: 'My radios',      // label in the sidebar
+    icon: 'radio',           // plugin, radio, music, videos, podcasts, network, link or playlist
+    load: async () => [      // called each time the section is opened or refreshed
+      { id: 'jazz', title: 'Jazz FM', subtitle: 'Jazz', url: 'https://example.com/jazz.mp3', live: true },
+    ],
+  });
+  api.registerSource({ id: 'archive', title: 'My archive', load: () => [/* items */] });
+};
+```
+
+| API | Description |
+|---|---|
+| `api.registerSection({ id, title, icon?, load })` | Adds a sidebar section (before Sources) listing the items returned by `load()` |
+| `api.registerSource({ id, title, load })` | Adds a source to the **Sources** page; its items load when it is opened |
+| `api.fetch(url, init?)` | `fetch` through Chromium's network stack (same proxy and User-Agent as the player) |
+| `api.log(...args)` | Logs to the console with the plugin id |
+| `api.plugin` | `{ id, name, version, dir }` of the plugin |
+| `api.apiVersion` | Version of the plugin API (`1`) |
+
+An item is `{ title, url, id?, subtitle?, description?, kind?: 'audio' | 'video', artwork?, live? }`.
+`url` and `artwork` must be `http(s)` addresses; other items are skipped. `load()` may return a promise.
+
+Rules: `activate` must finish within 5 seconds and `load` within 15 seconds. If `activate` throws, or if
+the plugin's code later throws an error nobody catches, the plugin is turned off and its error is shown
+in Settings. An error in `load()` is shown in the section (with a **Refresh** button) and the plugin
+stays on. Turning a plugin off and on again reloads its code.
+
+Plugins run in the main process with the same rights as the app: only install plugins you trust.
+The example in [plugins/somafm-radio](plugins/somafm-radio/index.js) is a good starting point.
 
 ## Security
 

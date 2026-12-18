@@ -14,8 +14,8 @@ describe('SettingsStore', () => {
   afterEach(() => db.close());
 
   it('starts with the defaults and saves changes', () => {
-    expect(settings.all()).toEqual({ tmdbApiKey: '' });
-    expect(settings.update({ tmdbApiKey: '  abc123 ' })).toEqual({ tmdbApiKey: 'abc123' });
+    expect(settings.all()).toEqual({ tmdbApiKey: '', disabledPlugins: [] });
+    expect(settings.update({ tmdbApiKey: '  abc123 ' })).toEqual({ tmdbApiKey: 'abc123', disabledPlugins: [] });
     expect(new SettingsStore(db).get('tmdbApiKey')).toBe('abc123');
   });
 
@@ -24,5 +24,12 @@ describe('SettingsStore', () => {
     expect(() => settings.update({ tmdbApiKey: 42 })).toThrow('must be text');
     expect(() => settings.update({ tmdbApiKey: 'two words' })).toThrow('does not look like');
     expect(() => settings.update(null)).toThrow('Invalid settings');
+    expect(() => settings.update({ disabledPlugins: 'radio' })).toThrow('disabled plugins is invalid');
+    expect(() => settings.update({ disabledPlugins: [1] })).toThrow('disabled plugins is invalid');
+  });
+
+  it('keeps the list of disabled plugins without duplicates', () => {
+    expect(settings.update({ disabledPlugins: ['radio', 'radio', 'tv'] }).disabledPlugins).toEqual(['radio', 'tv']);
+    expect(new SettingsStore(db).get('disabledPlugins')).toEqual(['radio', 'tv']);
   });
 });

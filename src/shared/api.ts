@@ -1,4 +1,19 @@
-import type { Episode, MediaItem, MediaKind, MovieInfo, Playlist, PlaylistEntry, Podcast, Result, ScanSummary, Settings, Source, Stream } from './media';
+import type {
+  Episode,
+  MediaItem,
+  MediaKind,
+  MovieInfo,
+  Playlist,
+  PlaylistEntry,
+  PluginInfo,
+  PluginItem,
+  Podcast,
+  Result,
+  ScanSummary,
+  Settings,
+  Source,
+  Stream,
+} from './media';
 
 // Contrat entre la page et le process principal : tout ce que la page peut demander passe par ici.
 export interface EpikodiApi {
@@ -26,6 +41,14 @@ export interface EpikodiApi {
     cached(mediaId: number): Promise<MovieInfo | null>;
     // Infos depuis le cache ou cherchées sur TheMovieDB ; `query` force un autre titre.
     lookup(mediaId: number, query?: string): Promise<Result<MovieInfo>>;
+  };
+  plugins: {
+    list(): Promise<PluginInfo[]>;
+    // Éléments d'une section ou d'une source de plugin ("<plugin>/<id>").
+    items(key: string): Promise<Result<PluginItem[]>>;
+    setEnabled(id: string, enabled: boolean): Promise<Result<PluginInfo[]>>;
+    openFolder(): Promise<void>;
+    onChanged(listener: () => void): () => void;
   };
   settings: {
     get(): Promise<Settings>;

@@ -4,7 +4,7 @@ import started from 'electron-squirrel-startup';
 import { openDatabase, type Db } from './database';
 import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpegPaths';
 import { MetadataIndexer } from './indexer';
-import { notifyLibraryChanged, registerIpcHandlers } from './ipc';
+import { notifyLibraryChanged, notifyPluginsChanged, registerIpcHandlers } from './ipc';
 import { MediaLibrary } from './library';
 import { createMediaTools } from './metadata';
 import { PlaylistStore } from './playlists';
@@ -14,6 +14,7 @@ import { SourceManager } from './sources';
 import { StreamStore } from './streams';
 import { SettingsStore } from './settings';
 import { MovieInfoService } from './tmdb';
+import { PluginManager } from './plugins';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
 if (started) {
@@ -86,6 +87,32 @@ app.on('ready', () => {
   // de radio refusent le client HTTP de Node.
   const fetcher: Fetcher = (url, init) => net.fetch(url, init);
   const settings = new SettingsStore(db);
+
+  // Plugins livrés avec l'app, puis ceux de l'utilisateur (les tests imposent leur propre dossier).
+  const builtInPlugins =
+    process.env.EPIKODI_PLUGINS_DIR ?? (app.isPackaged ? path.join(process.resourcesPath, 'plugins') : path.join(app.getAppPath(), 'plugins'));
+  const userPluginsDir = path.join(userData, 'plugins');
+  const plugins = new PluginManager(
+    [
+      { dir: builtInPlugins, builtIn: true },
+      { dir: userPluginsDir, builtIn: false },
+    ],
+    {
+      fetcher,
+      disabled: {
+        get: () => settings.get('disabledPlugins'),
+        set: (ids) => settings.update({ disabledPlugins: ids }),
+      },
+      onChange: notifyPluginsChanged,
+    },
+  );
+  // Une erreur non rattrapée venant d'un plugin le désactive au lieu de faire tomber l'app.
+  const onUncaught = (error: unknown): void => {
+    if (!plugins.handleUncaught(error)) console.error('Uncaught error in the main process:', error);
+  };
+  process.on('uncaughtException', onUncaught);
+  process.on('unhandledRejection', onUncaught);
+
   registerIpcHandlers({
     library,
     sources,
@@ -99,6 +126,9 @@ app.on('ready', () => {
       imageUrl: process.env.EPIKODI_TMDB_IMAGE_URL,
       fetcher,
     }),
+    plugins,
+    pluginsReady: plugins.loadAll(),
+    userPluginsDir,
   });
   handleProtocol(library);
   void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture

@@ -1,0 +1,8 @@
+{
+  "id": "somafm-radio",
+  "name": "SomaFM Radio",
+  "version": "1.0.0",
+  "description": "Adds a Radio section with the commercial-free internet radio channels of SomaFM.",
+  "main": "index.js",
+  "apiVersion": 1
+}

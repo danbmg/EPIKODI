@@ -4,6 +4,7 @@ import type { Settings } from '../shared/media';
 
 const DEFAULTS: Settings = {
   tmdbApiKey: '',
+  disabledPlugins: [],
 };
 
 type Validators = { [K in keyof Settings]: (value: unknown) => Settings[K] };
@@ -14,6 +15,12 @@ const VALIDATORS: Validators = {
     const key = value.trim();
     if (key.length > 1000 || /\s/.test(key)) throw new UserError('This does not look like a TheMovieDB API key.');
     return key;
+  },
+  disabledPlugins: (value) => {
+    if (!Array.isArray(value) || value.length > 500 || value.some((id) => typeof id !== 'string' || id.length > 100)) {
+      throw new UserError('The list of disabled plugins is invalid.');
+    }
+    return [...new Set(value as string[])];
   },
 };
 

@@ -114,6 +114,43 @@ export interface MovieInfo {
 
 export interface Settings {
   tmdbApiKey: string;
+  // Identifiants des plugins désactivés par l'utilisateur.
+  disabledPlugins: string[];
+}
+
+// Élément jouable fourni par un plugin (flux audio ou vidéo en http(s)).
+export interface PluginItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  url: string;
+  kind: MediaKind;
+  artwork: string | null;
+  live: boolean;
+}
+
+// Section de la sidebar ou source ajoutée par un plugin. `key` = "<plugin>/<id>".
+export interface PluginView {
+  key: string;
+  pluginId: string;
+  pluginName: string;
+  title: string;
+  icon: string;
+}
+
+export type PluginStatus = 'starting' | 'active' | 'disabled' | 'crashed' | 'invalid';
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  builtIn: boolean;
+  status: PluginStatus;
+  error: string | null;
+  sections: PluginView[];
+  sources: PluginView[];
 }
 
 export interface ScanSummary {
