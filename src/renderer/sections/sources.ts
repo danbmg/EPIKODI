@@ -2,9 +2,10 @@ import { el } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { confirmDialog, promptDialog } from '../ui/confirm';
 import { fromStream } from '../player/playable';
+import { pluginItemsView, type PluginItemsView } from '../plugins/pluginItems';
 import type { Section } from './section';
 import { plural } from '../library/format';
-import type { ScanSummary, Source, Stream } from '../../shared/media';
+import type { PluginView, ScanSummary, Source, Stream } from '../../shared/media';
 
 function describeScan(summary: ScanSummary): string {
   return `Scan done: ${summary.added} added, ${summary.updated} updated, ${summary.removed} removed (${plural(summary.total, 'file')}).`;
@@ -22,6 +23,7 @@ export const sourcesSection: Section = {
     const status = el('p', { class: 'status', role: 'status', id: 'sources-status' });
     const list = el('ul', { class: 'source-list', id: 'source-list' });
     const streamList = el('ul', { class: 'source-list', id: 'stream-list' });
+    const pluginSources = el('div', { id: 'plugin-sources' });
     container.append(
       el('header', { class: 'section-header' }, el('h1', {}, 'Sources'), el('div', { class: 'toolbar' }, addPathButton, addButton)),
       status,
@@ -30,6 +32,7 @@ export const sourcesSection: Section = {
       el('div', { class: 'subsection-header' }, el('h2', { class: 'subsection-title' }, 'Streams'), openStreamButton),
       el('p', { class: 'subsection-hint' }, 'Play a video, an HLS live stream or a web radio from its address (http:// or https://).'),
       streamList,
+      pluginSources,
     );
 
     let busy = false;
@@ -174,10 +177,48 @@ export const sourcesSection: Section = {
       if (url !== null) await playStream(url);
     });
 
+    // Sources ajoutées par les plugins : leurs éléments se chargent quand on les déplie.
+    const pluginViews: PluginItemsView[] = [];
+    function pluginSourceBlock(view: PluginView): HTMLElement {
+      const block = el(
+        'details',
+        { class: 'plugin-source', 'data-view': view.key },
+        el('summary', {}, icon('network'), el('span', { class: 'plugin-source-title' }, view.title), el('span', { class: 'tag' }, view.pluginName)),
+      );
+      let items: PluginItemsView | null = null;
+      block.addEventListener('toggle', () => {
+        if (!block.open || items) return;
+        items = pluginItemsView(view, context.player);
+        pluginViews.push(items);
+        block.append(items.element);
+        void items.reload();
+      });
+      return block;
+    }
+    async function refreshPluginSources(): Promise<void> {
+      const views = (await window.epikodi.plugins.list()).flatMap((plugin) => plugin.sources);
+      pluginViews.splice(0).forEach((view) => view.dispose());
+      pluginSources.replaceChildren(
+        ...(views.length
+          ? [
+              el('h2', { class: 'subsection-title' }, 'From plugins'),
+              el('p', { class: 'subsection-hint' }, 'Sources added by your plugins. Open one to see what it offers.'),
+              ...views.map(pluginSourceBlock),
+            ]
+          : []),
+      );
+    }
+
     const unsubscribe = window.epikodi.library.onChanged(() => {
       if (!busy) void refresh();
     });
+    const unsubscribePlugins = window.epikodi.plugins.onChanged(() => void refreshPluginSources());
     void refresh();
-    return unsubscribe;
+    void refreshPluginSources();
+    return () => {
+      unsubscribe();
+      unsubscribePlugins();
+      pluginViews.forEach((view) => view.dispose());
+    };
   },
 };

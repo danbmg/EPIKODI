@@ -34,10 +34,15 @@ const PATHS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   radio: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l10-5"/><circle cx="15" cy="14" r="3"/><path d="M6 12h3M6 16h3"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  plugin: '<path d="M9 4.5a2 2 0 1 1 4 0V6h4v4h1.5a2 2 0 1 1 0 4H17v5H6v-4h1.5a2 2 0 1 0 0-4H6V6h3z"/>',
   playNext: '<path d="M4 6h10M4 12h10M4 18h6"/><path d="M15 14v6l5-3z" fill="currentColor"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;
+
+export function isIconName(name: string): name is IconName {
+  return Object.hasOwn(PATHS, name);
+}
 
 export function icon(name: IconName): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

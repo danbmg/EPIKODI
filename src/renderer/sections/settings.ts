@@ -1,4 +1,6 @@
-import { el } from '../ui/dom';
+import { el, replace } from '../ui/dom';
+import { icon } from '../ui/icons';
+import type { PluginInfo } from '../../shared/media';
 import type { Section } from './section';
 
 // Carte de réglages : titre, explication, contenu.
@@ -40,23 +42,93 @@ function tmdbCard(): HTMLElement {
   );
 }
 
+const STATUS_LABELS: Partial<Record<PluginInfo['status'], string>> = {
+  starting: 'Starting…',
+  crashed: 'Crashed',
+  invalid: 'Invalid',
+};
+
+function pluginRow(plugin: PluginInfo): HTMLElement {
+  const toggle = el('input', {
+    type: 'checkbox',
+    class: 'switch',
+    'data-plugin-toggle': plugin.id,
+    'aria-label': `Turn the ${plugin.name} plugin on or off`,
+  });
+  toggle.checked = plugin.status === 'active' || plugin.status === 'starting';
+  toggle.disabled = plugin.status === 'invalid' || plugin.status === 'starting';
+  toggle.addEventListener('change', async () => {
+    toggle.disabled = true;
+    const result = await window.epikodi.plugins.setEnabled(plugin.id, toggle.checked);
+    if (!result.ok) {
+      toggle.checked = !toggle.checked;
+      toggle.disabled = false;
+    }
+  });
+  const statusLabel = STATUS_LABELS[plugin.status];
+  const adds = [...plugin.sections.map((view) => `the “${view.title}” section`), ...plugin.sources.map((view) => `the “${view.title}” source`)];
+  return el(
+    'li',
+    { class: `plugin is-${plugin.status}`, 'data-plugin-id': plugin.id },
+    el(
+      'div',
+      { class: 'plugin-info' },
+      el(
+        'div',
+        { class: 'plugin-name' },
+        plugin.name,
+        plugin.version ? el('span', { class: 'muted plugin-version' }, ` ${plugin.version}`) : null,
+        plugin.builtIn ? el('span', { class: 'tag' }, 'Built-in') : null,
+        statusLabel ? el('span', { class: `tag${plugin.status === 'starting' ? '' : ' error'}`, 'data-status': plugin.status }, statusLabel) : null,
+      ),
+      plugin.description ? el('p', { class: 'plugin-description' }, plugin.description) : null,
+      adds.length ? el('p', { class: 'plugin-adds muted' }, `Adds ${adds.join(' and ')}.`) : null,
+      plugin.error ? el('p', { class: 'plugin-error' }, plugin.error) : null,
+    ),
+    el('label', { class: 'switch-label' }, toggle),
+  );
+}
+
+function pluginsCard(onLeave: (cleanup: () => void) => void): HTMLElement {
+  const list = el('ul', { class: 'plugin-list', id: 'plugin-list' });
+  const openFolder = el('button', { type: 'button', class: 'button', id: 'open-plugins-folder' }, icon('folder'), 'Open plugins folder');
+  openFolder.addEventListener('click', () => void window.epikodi.plugins.openFolder());
+
+  async function refresh(): Promise<void> {
+    const plugins = await window.epikodi.plugins.list();
+    replace(list, ...(plugins.length ? plugins.map(pluginRow) : [el('li', { class: 'muted' }, 'No plugins installed.')]));
+  }
+  onLeave(window.epikodi.plugins.onChanged(() => void refresh()));
+  void refresh();
+
+  return settingsCard(
+    'settings-plugins',
+    'Plugins',
+    'Plugins add sections and sources to EpiKodi. Put a plugin folder in the plugins folder, then restart the app. A plugin that crashes is turned off. Only install plugins you trust: they run with the same rights as the app.',
+    list,
+    el('div', { class: 'settings-row' }, openFolder),
+  );
+}
+
 function aboutCard(): HTMLElement {
   const version = el('span', { id: 'app-version' });
   void window.epikodi.getVersion().then((value) => (version.textContent = value));
   return settingsCard('settings-about', 'About', 'EpiKodi — a media center for your videos, music and podcasts.', el('p', { class: 'muted' }, 'Version ', version));
 }
 
-// Cartes affichées dans Settings, dans l'ordre.
-export const settingsCards: (() => HTMLElement)[] = [tmdbCard, aboutCard];
+// Cartes affichées dans Settings, dans l'ordre. `onLeave` enregistre un nettoyage à faire en quittant la page.
+export const settingsCards: ((onLeave: (cleanup: () => void) => void) => HTMLElement)[] = [tmdbCard, pluginsCard, aboutCard];
 
 export const settingsSection: Section = {
   id: 'settings',
   label: 'Settings',
   icon: 'settings',
   render(container) {
+    const cleanups: (() => void)[] = [];
     container.append(
       el('header', { class: 'section-header' }, el('h1', {}, 'Settings')),
-      el('div', { class: 'settings-list' }, ...settingsCards.map((card) => card())),
+      el('div', { class: 'settings-list' }, ...settingsCards.map((card) => card((cleanup) => cleanups.push(cleanup)))),
     );
+    return () => cleanups.forEach((cleanup) => cleanup());
   },
 };

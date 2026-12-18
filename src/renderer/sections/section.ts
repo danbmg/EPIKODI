@@ -1,7 +1,9 @@
 import type { IconName } from '../ui/icons';
 import type { Player } from '../player/player';
 
-export type SectionId = 'videos' | 'music' | 'playlists' | 'podcasts' | 'sources' | 'settings';
+export type BuiltInSectionId = 'videos' | 'music' | 'playlists' | 'podcasts' | 'sources' | 'settings';
+// Les sections ajoutées par un plugin : "plugin:<plugin>/<id>".
+export type SectionId = BuiltInSectionId | `plugin:${string}`;
 
 // Ce que l'application met à disposition des sections.
 export interface SectionContext {

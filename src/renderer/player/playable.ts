@@ -1,4 +1,4 @@
-import type { Episode, MediaItem, MediaKind, Stream } from '../../shared/media';
+import type { Episode, MediaItem, MediaKind, PluginItem, PluginView, Stream } from '../../shared/media';
 
 // Tout ce que le lecteur sait jouer (média de la bibliothèque, épisode de podcast…), sous une forme commune.
 export interface Playable {
@@ -65,6 +65,23 @@ export function fromStream(stream: Stream): Playable {
     subtitle: new URL(stream.url).host,
     src: stream.url,
     artwork: null,
+    duration: null,
+    media: null,
+    episode: null,
+    position: 0,
+    resumable: false,
+  };
+}
+
+// Élément d'une section ou d'une source de plugin (flux distant, sans position enregistrée).
+export function fromPluginItem(item: PluginItem, view: PluginView): Playable {
+  return {
+    key: `plugin:${view.key}:${item.id}`,
+    kind: item.kind,
+    title: item.title,
+    subtitle: item.subtitle || view.title,
+    src: item.url,
+    artwork: item.artwork,
     duration: null,
     media: null,
     episode: null,

@@ -6,24 +6,33 @@ import type { Section, SectionId } from '../sections/section';
 export interface Navigation {
   show(id: SectionId): void;
   current(): SectionId;
+  // Remplace la liste des sections (plugins activés ou désactivés) sans recharger la section affichée.
+  setSections(sections: Section[]): void;
 }
 
 // Construit la sidebar et affiche la section choisie dans la zone centrale.
-export function createNavigation(nav: HTMLElement, content: HTMLElement, sections: Section[], player: Player): Navigation {
+export function createNavigation(nav: HTMLElement, content: HTMLElement, initial: Section[], player: Player): Navigation {
+  let sections = initial;
   const buttons = new Map<SectionId, HTMLButtonElement>();
   let currentId = sections[0].id;
   let cleanup: (() => void) | void;
 
-  for (const section of sections) {
-    const button = el(
-      'button',
-      { class: 'nav-item', type: 'button', title: section.label, 'data-section': section.id },
-      icon(section.icon),
-      el('span', { class: 'nav-label' }, section.label),
+  function renderButtons(): void {
+    buttons.clear();
+    nav.replaceChildren(
+      ...sections.map((section) => {
+        const button = el(
+          'button',
+          { class: 'nav-item', type: 'button', title: section.label, 'data-section': section.id },
+          icon(section.icon),
+          el('span', { class: 'nav-label' }, section.label),
+        );
+        if (section.id === currentId) button.setAttribute('aria-current', 'page');
+        button.addEventListener('click', () => show(section.id));
+        buttons.set(section.id, button);
+        return button;
+      }),
     );
-    button.addEventListener('click', () => show(section.id));
-    buttons.set(section.id, button);
-    nav.append(button);
   }
 
   function show(id: SectionId): void {
@@ -41,5 +50,13 @@ export function createNavigation(nav: HTMLElement, content: HTMLElement, section
     cleanup = section.render(content, { navigate: show, player });
   }
 
-  return { show, current: () => currentId };
+  function setSections(next: Section[]): void {
+    sections = next;
+    renderButtons();
+    // La section affichée a disparu (plugin désactivé) : retour à la première.
+    if (!sections.some((section) => section.id === currentId)) show(sections[0].id);
+  }
+
+  renderButtons();
+  return { show, current: () => currentId, setSections };
 }
