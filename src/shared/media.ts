@@ -116,6 +116,19 @@ export interface Settings {
   tmdbApiKey: string;
   // Identifiants des plugins désactivés par l'utilisateur.
   disabledPlugins: string[];
+  // Identifiant du thème choisi (nom du fichier .css sans extension).
+  theme: string;
+}
+
+// Thème : variables CSS lues dans un fichier du dossier themes/.
+export interface Theme {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  colorScheme: 'light' | 'dark';
+  variables: Record<string, string>;
+  // Fichier inutilisable (le thème est alors affiché mais pas sélectionnable).
+  error: string | null;
 }
 
 // Élément jouable fourni par un plugin (flux audio ou vidéo en http(s)).

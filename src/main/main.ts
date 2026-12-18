@@ -15,6 +15,7 @@ import { StreamStore } from './streams';
 import { SettingsStore } from './settings';
 import { MovieInfoService } from './tmdb';
 import { PluginManager } from './plugins';
+import { DEFAULT_THEME, ThemeStore } from './themes';
 
 // Sous Windows, l'installeur Squirrel relance l'app pendant l'install/désinstall : on quitte direct.
 if (started) {
@@ -29,6 +30,7 @@ if (process.env.EPIKODI_USER_DATA) {
 registerSchemePrivileges();
 
 let db: Db | undefined;
+let windowBackground = '#0f1115';
 
 // Crée la fenêtre principale et charge la page du renderer.
 function createWindow(): void {
@@ -38,7 +40,7 @@ function createWindow(): void {
     minWidth: 640,
     minHeight: 420,
     title: 'EpiKodi',
-    backgroundColor: '#101217',
+    backgroundColor: windowBackground,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -113,6 +115,16 @@ app.on('ready', () => {
   process.on('uncaughtException', onUncaught);
   process.on('unhandledRejection', onUncaught);
 
+  // Thèmes livrés avec l'app, puis ceux de l'utilisateur.
+  const userThemesDir = path.join(userData, 'themes');
+  const themes = new ThemeStore([
+    { dir: app.isPackaged ? path.join(process.resourcesPath, 'themes') : path.join(app.getAppPath(), 'themes'), builtIn: true },
+    { dir: userThemesDir, builtIn: false },
+  ]);
+  // Fond de la fenêtre aux couleurs du thème : pas de flash sombre avant l'application d'un thème clair.
+  const background = (themes.get(settings.get('theme')) ?? themes.get(DEFAULT_THEME))?.variables['--bg'];
+  if (background && /^#[0-9a-f]{3,8}$/i.test(background)) windowBackground = background;
+
   registerIpcHandlers({
     library,
     sources,
@@ -129,6 +141,8 @@ app.on('ready', () => {
     plugins,
     pluginsReady: plugins.loadAll(),
     userPluginsDir,
+    themes,
+    userThemesDir,
   });
   handleProtocol(library);
   void indexer.schedule(); // reprend les fichiers restés en attente à la dernière fermeture

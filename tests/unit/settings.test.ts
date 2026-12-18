@@ -14,8 +14,8 @@ describe('SettingsStore', () => {
   afterEach(() => db.close());
 
   it('starts with the defaults and saves changes', () => {
-    expect(settings.all()).toEqual({ tmdbApiKey: '', disabledPlugins: [] });
-    expect(settings.update({ tmdbApiKey: '  abc123 ' })).toEqual({ tmdbApiKey: 'abc123', disabledPlugins: [] });
+    expect(settings.all()).toEqual({ tmdbApiKey: '', disabledPlugins: [], theme: 'dark' });
+    expect(settings.update({ tmdbApiKey: '  abc123 ' })).toEqual({ tmdbApiKey: 'abc123', disabledPlugins: [], theme: 'dark' });
     expect(new SettingsStore(db).get('tmdbApiKey')).toBe('abc123');
   });
 
@@ -26,6 +26,8 @@ describe('SettingsStore', () => {
     expect(() => settings.update(null)).toThrow('Invalid settings');
     expect(() => settings.update({ disabledPlugins: 'radio' })).toThrow('disabled plugins is invalid');
     expect(() => settings.update({ disabledPlugins: [1] })).toThrow('disabled plugins is invalid');
+    expect(() => settings.update({ theme: '../evil' })).toThrow('Unknown theme.');
+    expect(settings.update({ theme: 'light' }).theme).toBe('light');
   });
 
   it('keeps the list of disabled plugins without duplicates', () => {
